@@ -90,4 +90,4 @@ uv run --with playwright python tests/browser_shell.py                          
 uv run --with playwright python tests/browser_shell.py standalone/processlab.html
 ```
 
-[CLAUDE.md](CLAUDE.md) holds the conventions for changes.
+[AGENTS.md](AGENTS.md) holds the conventions for changes.

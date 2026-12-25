@@ -1,0 +1,34 @@
+# Checks before a commit. Install once with: uv run pre-commit install
+# All hooks use the project environment, so they check with the versions in uv.lock.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        pass_filenames: false
+        files: ^(processlab/.*\.py|js/build\.py|pyproject\.toml)$
+      - id: numpydoc
+        name: numpydoc lint
+        entry: uv run numpydoc lint
+        language: system
+        files: ^(processlab|js|benchmarks)/.*\.py$
+      - id: shell
+        name: shell and standalone page
+        # Fails when standalone/processlab.html is older than the pages or the solvers.
+        # Then run: uv run python js/build.py
+        entry: uv run pytest -q tests/test_shell.py
+        language: system
+        pass_filenames: false
+        files: ^(processlab/web/|js/|standalone/|processlab/server\.py|tests/test_shell\.py)
