@@ -35,6 +35,8 @@ uv run pre-commit install                # once per clone: run the checks before
 
 The pre-commit hooks (`.pre-commit-config.yaml`) run the four linters and
 `tests/test_shell.py` on the files of a commit. They do not run the tests of the apps.
+GitHub Actions (`.github/workflows/ci.yml`) runs the same hooks and the tests of every app
+on each push to `main` and on pull requests.
 
 A change is done when the tests of every app it touches pass, the four linters are clean
 and, if a page or a solver changed, the standalone page is rebuilt and a browser check ran.
