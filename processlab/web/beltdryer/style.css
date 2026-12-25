@@ -1,0 +1,139 @@
+/* Styles of the beltdryer page on top of common/base.css. */
+#fieldBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line); font-size: 13px }
+#fieldBar select { flex: 1 1 110px; padding: 6px 8px }
+#fieldBar label { flex: 1 1 110px }
+#results [hidden] { display: none }
+#view { font-size: 12px; color: #eefaff; border-color: #537183; background: #19384f; padding: 5px }
+#flowState { font: 12px ui-monospace, monospace }
+#readout { font-size: 12px; padding: 0 15px 10px; text-align: center }
+#scaleTitle { text-align: center; font-size: 12px; margin-bottom: 5px }
+svg .axisTitle { font: 500 11.5px -apple-system, BlinkMacSystemFont, sans-serif }
+.overlayOptions { display: flex; gap: 11px; align-items: center }
+#tornado { max-width: 560px; margin: 4px auto }
+#tornado text { font-size: 10.5px; fill: currentColor }
+.panel .chart { border: 0; padding: 14px 18px }
+.panel .chart svg { max-height: none }
+@media(max-width: 720px) {
+  .subtitle,.cpu { display: none }
+  header { gap: 5px; padding: 12px 2% }
+  header button { font-size: 12px; padding: 7px 5px }
+  h1 { font-size: 17px }
+  main { margin-top: 12px; display: block }
+  section { min-height: auto; margin-bottom: 12px }
+  #results { min-height: 610px }
+}
+.panes { max-height: clamp(470px, 66vh, 760px); overflow-y: auto }
+.panes label select,.panes label input[type=text] { width: 50%; padding: 5px 7px }
+.panes label input[type=checkbox] { width: auto }
+.axis path,.axis .tick line { stroke: currentColor; opacity: .35 }
+.rule { stroke: currentColor; opacity: .13 }
+.mark line { stroke: currentColor; stroke-dasharray: 3 3; opacity: .65 }
+.mark text { opacity: .85 }
+.cursor { stroke: currentColor; opacity: .8 }
+.viewport svg { color: #c0cede; width: 100%; height: 100%; display: block }
+.plotArea { position: relative; flex: 1 1 clamp(300px,44vh,500px); height: 0; padding: 0 12px 6px }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 4px; margin-bottom: 10px }
+.card .row h3 { color: var(--teal) }
+.note { background: #f5f9fa; border-radius: 6px; padding: 8px 10px; margin: 8px 0 }
+#warnings { padding: 0 18px }
+#warnings p { color: #b74922; margin: 10px 0 }
+.below { padding: 14px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.below svg { width: 100%; height: auto; color: var(--muted) }
+.below h3 { margin-bottom: 4px }
+table { width: 100%; border-collapse: collapse; font-size: 12px }
+th,td { text-align: right; padding: 4px 5px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th:first-child,td:first-child { text-align: left }
+th { color: var(--muted); font-weight: 500 }
+.scroll { overflow-x: auto; padding: 8px 16px 12px }
+textarea { width: 100%; min-height: 120px; font: 12px ui-monospace, monospace; border: 1px solid #ccd7de; border-radius: 6px; padding: 7px }
+#heat { position: absolute; image-rendering: pixelated }
+#overlay { position: absolute; inset: 0 12px 6px; width: calc(100% - 24px); height: calc(100% - 6px) }
+#station { flex: 1; padding: 0 }
+#detailTabs { border-top: 1px solid var(--line); gap: 10px }
+#detailTabs button { padding: 10px 0; min-height: 48px; align-self: stretch }
+#detailTabs button:focus-visible { outline-offset: -2px }
+.panel { min-height: 230px }
+.panel .hint { margin: 14px 18px }
+.panel:has(> div:not([hidden])) > .hint { display: none }
+#balances .row { font: 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color: var(--muted) }
+#balances .row span:last-child { white-space: nowrap; color: #172d40; font-weight: 600 }
+#zoneTable th,#zoneTable td { padding: 6px 5px }
+#zoneTable th:first-child { position: sticky; left: 0; background: white }
+#zoneTable tr:first-child th { font-weight: 600; color: #172d40 }
+#zoneTable td { font-variant-numeric: tabular-nums }
+@media(max-width: 500px) {
+  #detailTabs { padding: 0 8px; gap: 6px }
+  #detailTabs button { font-size: 12px; overflow-wrap: anywhere }
+  .below { grid-template-columns: 1fr }
+  .overlayOptions { margin-left: auto }
+}
+.split { display: flex; flex: 1 1 clamp(320px,46vh,540px); height: 0 }
+.split .plotArea { flex: 1; height: auto; min-width: 0; padding-left: 0 }
+#vessel { width: 40%; height: 100%; flex: none }
+#vessel .wall { fill: none; stroke: #8fa5b5; stroke-width: 1.6 }
+#vessel .flow { stroke: #c0cede; stroke-width: 1.4; fill: none }
+#vessel .faint { opacity: .7 }
+.below.three { grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 10px 12px }
+.below.three h3 { font-size: 12px }
+.wire path { fill: none; stroke: #ffb456; stroke-width: 1.2 }
+.wire text { fill: #ffb456; font-size: 10px }
+#methodNote { margin: 6px 0 10px }
+.panes #method { width: 66% }
+#resolution { margin-top: 16px }
+#psd { display: block; width: 100%; margin: 12px 0 0; color: var(--muted) }
+#psdInfo { display: block; min-height: 32px; margin: 4px 0 6px }
+#psd .axisTitle,.below svg .axisTitle { fill: #334e62 }
+.emptyBed { fill: #19384f66; stroke: #537183; stroke-dasharray: 4 4 }
+#sensitivity .row { flex-wrap: wrap; gap: 8px }
+#sensitivity .row h3 { margin-right: auto }
+#sensitivityInfo { display: block; min-height: 32px; margin: 8px 0 }
+#sensitivityPlot { max-height: 430px; overflow-y: auto; margin-bottom: 12px }
+#heatHint { margin: 8px 0 0 }
+
+/* Energy and cost, as in the spray dryer. */
+#economics { font-size: 13px }
+#economics .row { margin-top: 5px }
+#economics strong { font-weight: 600; white-space: nowrap }
+#economics .level1 { padding-left: 12px; color: var(--muted) }
+#economics .level2 { padding-left: 24px; color: var(--muted); font-size: 12px }
+#economy small { display: block; margin-top: 9px }
+#monitor { min-height: auto }
+#charts[hidden] { display: none }
+#charts .chart svg { max-height: none }
+
+/* The bed and flowchart share the centre panel. */
+#results { min-width: 0 }
+#bedView,#flowView { display: flex; flex-direction: column; flex: 1 }
+#flowView { --particles: #49cdb9; --fresh: #68bafa; --recycle: #ffb456; --reuse: #ad9afa; --vent: #c0cede }
+.particles { color: var(--particles) }
+.fresh { color: var(--fresh) }
+.recycle { color: var(--recycle) }
+.reuse { color: var(--reuse) }
+.vent { color: var(--vent) }
+#flowKey { display: flex; justify-content: center; gap: 8px 16px; flex-wrap: wrap; padding: 14px 10px 10px; font-size: 12px }
+#flowKey span::before,.stream span::before { content: ""; display: inline-block; width: 16px; vertical-align: middle; border-top: 2px solid; margin-right: 5px }
+#flowScroll { overflow: auto; max-height: max(590px,65vh); margin: auto 0 }
+#flowDiagram { position: relative }
+#flowDiagram svg { fill: none; stroke-linejoin: round }
+#flowDiagram .endpoint { font: 500 13px -apple-system,BlinkMacSystemFont,sans-serif }
+.flowNode { position: absolute; display: grid; align-content: center; gap: 5px; color: #c0cede; background: #19384f; height: 80px; border: 1px solid #8fa5b5; padding: 6px 8px }
+.flowNode:hover { background: #234257; border-color: #ebf6ff }
+.flowNode[aria-pressed=true] { border-color: var(--particles); background: #153f48; box-shadow: inset 0 0 0 1px var(--particles) }
+.flowNode strong { color: #eefaff; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.flowNode span,.flowNode small { font: 12px ui-monospace, monospace }
+#flowView.hideAir :is(.fresh,.recycle,.reuse,.vent,.inlet),#flowView.hideParticles .particles { display: none }
+#flowHint { margin: 0; padding: 10px 14px 15px; text-align: center; color: #c0cede }
+#flowDetails { padding: 14px 18px; overflow-wrap: anywhere; --fresh: #1966b8; --recycle: #ac500c; --reuse: #7442b1; --vent: #536d81 }
+#flowData p { margin: 8px 0 0 }
+.flowColumns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 12px }
+.flowColumns h3 { font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid var(--line) }
+.stream { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px; overflow-wrap: anywhere }
+.stream strong { color: #172d40; margin-left: auto; text-align: right }
+.stream small { display: block; margin-top: 2px; white-space: nowrap }
+
+/* Theory primer, as in the spray dryer. */
+.primer table { margin-top: 14px; font-size: 13px }
+.primer th,.primer td { text-align: left; vertical-align: top; white-space: normal; padding: 7px 12px 7px 0 }
+.primer th { font-weight: 600 }
+.primer svg .stage { stroke: #9fb6bf; stroke-width: 1; stroke-dasharray: 3 3 }
+.primer svg .mean { stroke: #587082; stroke-dasharray: 6 4 }

@@ -1,0 +1,13 @@
+{
+  "profile": [[0.5, 0], [0.5, 1.2], [0.2, 1.85], [0.2, 2]],
+  "patches": [
+    {"kind": "gas_inlet", "name": "Hot air", "swirl_angle": 35},
+    {"kind": "atomizer", "name": "Nozzle", "depth": 0.28, "spray": 0.38, "inner_diameter": 0.26, "inner_angle": 12, "angle": 25},
+    {"kind": "axis", "name": "Axis"},
+    {"kind": "wall", "name": "Barrel", "segment": 0},
+    {"kind": "wall", "name": "Cone", "segment": 1},
+    {"kind": "wall", "name": "Neck", "segment": 2},
+    {"kind": "outlet", "name": "Exhaust"}
+  ],
+  "nr": 32, "nz": 96, "dt": 0.002, "duration": 1
+}

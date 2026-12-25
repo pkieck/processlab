@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Process lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="shell.css">
+  <script defer src="shell.js"></script>
+</head>
+<body>
+<nav id="apps" role="tablist" aria-label="Models">
+  <strong>Process lab</strong>
+  <button role="tab" id="tab-spraydryer" data-app="spraydryer" aria-controls="frame-spraydryer" aria-selected="false" tabindex="-1"><svg width="19" height="22" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5H28V20L19 29V33H13V29L4 20Z M16 2V9 M13 9H19 M16 14V16 M11 13L9 16 M21 13L23 16 M13 20L12 22 M19 20L20 22"/></svg>Spray dryer</button>
+  <button role="tab" id="tab-granulator" data-app="granulator" aria-controls="frame-granulator" aria-selected="false" tabindex="-1"><svg width="19" height="22" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3H26V20L20 30H12L6 20Z M9 30H23 M16 6V10 M13 12L11 15 M19 12L21 15"/><circle cx="12" cy="21" r="1.4"/><circle cx="19" cy="23" r="2"/><circle cx="16" cy="17" r="1"/></svg>Granulator</button>
+  <button role="tab" id="tab-beltdryer" data-app="beltdryer" aria-controls="frame-beltdryer" aria-selected="false" tabindex="-1"><svg width="22" height="19" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20H30 M6 28H30 M4 12Q9 8 14 12T24 12T32 12 M12 3V7 M18 3V7 M24 3V7"/><circle cx="6" cy="24" r="4"/><circle cx="30" cy="24" r="4"/></svg>Belt dryer</button>
+</nav>
+<iframe id="frame-spraydryer" role="tabpanel" aria-labelledby="tab-spraydryer" title="Spray dryer"></iframe>
+<iframe id="frame-granulator" role="tabpanel" aria-labelledby="tab-granulator" title="Granulator"></iframe>
+<iframe id="frame-beltdryer" role="tabpanel" aria-labelledby="tab-beltdryer" title="Belt dryer"></iframe>
+</body>
+</html>

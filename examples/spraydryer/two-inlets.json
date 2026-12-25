@@ -1,0 +1,23 @@
+{
+  "profile": [[0.5, 0], [0.5, 1.2], [0.2, 1.85], [0.2, 2]],
+  "patches": [
+    {
+      "kind": "gas_inlet", "name": "Hot core", "inner": 0, "outer": 0.6,
+      "air": 0.3, "air_temp": 180, "humidity": 0.008, "swirl": 0.72
+    },
+    {
+      "kind": "gas_inlet", "name": "Cool annulus", "inner": 0.6, "outer": 1,
+      "air": 0.15, "air_temp": 80, "humidity": 0.012, "swirl": -0.5
+    },
+    {
+      "kind": "atomizer", "name": "Nozzle", "spray": 0.38, "feed": 0.01,
+      "solids": 0.32, "feed_temp": 25, "diameter": 125, "speed": 4
+    },
+    {"kind": "axis", "name": "Axis"},
+    {"kind": "wall", "name": "Barrel", "segment": 0},
+    {"kind": "wall", "name": "Cone", "segment": 1},
+    {"kind": "wall", "name": "Neck", "segment": 2},
+    {"kind": "outlet", "name": "Exhaust"}
+  ],
+  "nr": 16, "nz": 48, "dt": 0.01, "duration": 6
+}

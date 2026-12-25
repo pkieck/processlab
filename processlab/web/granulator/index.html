@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en" data-app="granulator">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Granulator · Simulation workspace</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../common/base.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../common/d3.min.js"></script>
+  <script defer src="../common/ui.js"></script>
+  <script defer src="../common/api.js"></script>
+  <script defer src="backend.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <svg width="32" height="36" viewBox="0 0 32 36" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 3H26V20L20 30H12L6 20Z M9 30H23 M16 6V10 M13 12L11 15 M19 12L21 15"/>
+    <circle cx="12" cy="21" r="1.4"/><circle cx="19" cy="23" r="2"/><circle cx="16" cy="17" r="1"/>
+  </svg>
+  <h1>Granulator</h1><span class="subtitle">Fluidized bed spray granulation</span>
+  <div class="space"></div><span class="cpu">NumPy · CPU</span>
+  <button id="openTheory">Theory</button>
+  <button id="load">Import case</button><input id="file" type="file" accept=".json" hidden>
+  <button id="save">Export case</button>
+  <button id="saveResults" disabled>Results JSON</button>
+</header>
+<main>
+<section id="setup">
+  <div class="bar"><h2>Case setup</h2><button class="plain" id="reset">Reset</button></div>
+  <div id="designs">
+    <div class="row">
+      <label for="design">Design</label>
+      <select id="design"><option value="" disabled>Custom inputs</option></select>
+    </div>
+    <p id="designNote"></p>
+  </div>
+  <div class="tabs">
+    <button data-tab="process" class="selected">Process</button>
+    <button data-tab="solids">Solids</button>
+    <button data-tab="chambers">Chambers</button>
+    <button data-tab="outlet">Outlet</button>
+    <button data-tab="solver">Solver</button>
+  </div>
+  <div class="panes">
+    <div id="process"></div>
+    <div id="solids" hidden></div>
+    <div id="chambers" hidden></div>
+    <div id="outlet" hidden></div>
+    <div id="solver" hidden></div>
+  </div>
+  <div class="actions">
+    <p id="message" role="alert" hidden></p>
+    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
+  </div>
+</section>
+<section id="results">
+  <div class="bar"><h2>Granulator and size distribution</h2>
+    <select id="chamber" aria-label="Chamber shown" hidden></select>
+    <select id="view" aria-label="Distribution">
+      <option value="density">Mass density q₃</option>
+      <option value="cumulative">Cumulative mass Q₃</option>
+    </select>
+  </div>
+  <div class="viewport">
+    <div class="overlays"><span id="cells"></span><div class="space"></div>
+      <label><input id="logAxis" type="checkbox"> Log sizes</label>
+      <label><input id="showStart" type="checkbox" checked> Start</label>
+      <label><input id="showProduct" type="checkbox" checked> Product</label>
+    </div>
+    <div class="split">
+      <svg id="vessel" viewBox="0 0 230 420" aria-label="Granulator with its bed, air, spray and product streams"></svg>
+      <div class="plotArea"><svg id="psd" viewBox="0 0 400 420" aria-label="Particle size distribution of the bed"></svg></div>
+    </div>
+  </div>
+  <div class="playback">
+    <button disabled id="play" aria-label="Play or pause">▶</button>
+    <input disabled id="time" type="range" min="0" max="0" value="0" aria-label="Snapshot">
+    <output id="timestamp"></output>
+  </div>
+  <div class="below three">
+    <div><h3>Spray landing (%)</h3><svg id="pSpray" viewBox="0 0 220 150"></svg></div>
+    <div><h3>Degree of wetting (%)</h3><svg id="pWet" viewBox="0 0 220 150"></svg></div>
+    <div><h3>Temperature (°C)</h3><svg id="pTemp" viewBox="0 0 220 150"></svg></div>
+  </div>
+  <div class="scroll"><table id="state"></table></div>
+</section>
+<section id="monitor">
+  <div class="bar"><h2>Run monitor</h2><span id="status" role="status">Ready</span></div>
+  <div class="metrics">
+    <div>Bed mass<strong id="mBed"></strong></div>
+    <div>Median size d₅₀<strong id="mSize"></strong></div>
+  </div>
+  <div class="metrics">
+    <div>Bed temperature<strong id="mTemp"></strong></div>
+    <div>Degree of wetting<strong id="mWet"></strong></div>
+  </div>
+  <div id="warnings"></div>
+  <div id="charts"></div>
+  <details>
+    <summary>Balances <span id="error"></span></summary>
+    <div id="balances"></div>
+  </details>
+</section>
+</main>
+<footer>Layering growth after Heinrich et al. (2002), bed drying reduced from Heinrich and Mörl (1999). See the README for the equations and limits.</footer>
+<dialog id="theory" aria-labelledby="theoryTitle">
+  <div class="bar"><h2 id="theoryTitle">Theory primer</h2><button class="plain" id="closeTheory">Close</button></div>
+  <div class="primer">
+  <nav id="topics" aria-label="Theory topics"></nav>
+  <article>
+    <h3>How spray granulation works</h3>
+    <p>Hot air blows up through a bed of particles and holds them in suspension, so that they
+    move like a boiling liquid. A nozzle sprays a solution or suspension onto them. The liquid
+    spreads over the surface, the water evaporates and the solids stay behind as a thin layer.
+    After many passes through the spray a particle has grown shell by shell.</p>
+    <p>This simulation follows two things together. The <b>size distribution</b> says how many
+    particles of each size the bed holds, and changes over hours. The <b>water and heat</b> of
+    the bed change within seconds to minutes. The bed is resolved over its height only.</p>
+    <p>Growth is by layering alone. Particles do not stick to each other or break.</p>
+
+    <h3>Particle growth</h3>
+    <p>Solids land in proportion to surface. A large particle catches more, but it also needs
+    more mass to thicken by the same amount. All sizes therefore grow in diameter at the same
+    rate</p>
+    <math display="block"><mrow><mi>G</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mi>d</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mfrac><mrow><mn>2</mn><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>s</mtext></msub></mrow><mrow><mi>ρ</mi><mi>A</mi></mrow></mfrac></mrow></math>
+    <p>where <math><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>s</mtext></msub></mrow></math> is the rate of solids reaching the particles,
+    <i>ρ</i> their density and <i>A</i> the total surface of the bed. The same solids spread
+    over a larger surface give a thinner layer, so growth slows as the bed grows or fines
+    are added.</p>
+    <p>The number density <i>n</i>(<i>d</i>, <i>t</i>) moves along the size axis at this speed.
+    This is the population balance:</p>
+    <math display="block"><mrow><mfrac><mrow><mo>∂</mo><mi>n</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mi>G</mi><mfrac><mrow><mo>∂</mo><mi>n</mi></mrow><mrow><mo>∂</mo><mi>d</mi></mrow></mfrac><mo>=</mo><msub><mover><mi>n</mi><mo>˙</mo></mover><mtext>nuclei</mtext></msub><mo>+</mo><msub><mover><mi>n</mi><mo>˙</mo></mover><mtext>recycle</mtext></msub><mo>−</mo><msub><mover><mi>n</mi><mo>˙</mo></mover><mtext>product</mtext></msub></mrow></math>
+    <p>In a batch without new particles the number stays fixed and the diameter follows from
+    the mass alone, <math><mrow><mi>d</mi><mo>=</mo><msub><mi>d</mi><mtext>0</mtext></msub><mrow><mo>(</mo><mi>M</mi><mo>/</mo><msub><mi>M</mi><mtext>0</mtext></msub><mo>)</mo></mrow><msup><mrow></mrow><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup></mrow></math>.
+    The default case takes 15 kg of 500 µm cores to 27 kg in two hours, which gives 608 µm.
+    The simulation reports a median of 606 µm and a layer of 54 µm.</p>
+    <p class="see">Pick <b>Batch coating</b> and compare the curves <b>Start</b> and
+    <b>Bed</b>. Choose <b>Growth rate</b> in one of the charts of the run monitor.</p>
+
+    <h3>Fluidization</h3>
+    <p>The gas velocity must lie between two limits. Below the <b>minimum fluidization</b>
+    velocity the particles rest on each other and the bed does not move. Above the
+    <b>terminal velocity</b> of a particle the gas carries it out. Both rise with size:</p>
+    <table>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Minimum fluidization</th><th scope="col">Terminal velocity</th></tr></thead>
+      <tbody>
+        <tr><td>200 µm</td><td>0.02 m/s</td><td>1.0 m/s</td></tr>
+        <tr><td>500 µm</td><td>0.11 m/s</td><td>3.1 m/s</td></tr>
+        <tr><td>1000 µm</td><td>0.35 m/s</td><td>5.4 m/s</td></tr>
+        <tr><td>2000 µm</td><td>0.79 m/s</td><td>8.4 m/s</td></tr>
+      </tbody>
+    </table>
+    <p>These values are for particles of 1500 kg/m³ in air at 52 °C. The default bed runs at
+    1.85 m/s, so it would lose particles of 200 µm. The model only warns of this and keeps
+    them in the bed.</p>
+    <p>Between the limits the bed expands. Its voidage <i>ε</i>, the share of the volume filled
+    by gas, follows from the particle Reynolds number Re and the Archimedes number Ar, which
+    compares weight less buoyancy with viscous forces:</p>
+    <math display="block"><mrow><mi>ε</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><mn>18</mn><mi>Re</mi><mo>+</mo><mn>0.36</mn><msup><mi>Re</mi><mn>2</mn></msup></mrow><mrow><mi>Ar</mi></mrow></mfrac><mo>)</mo></mrow><mn>0.21</mn></msup></mrow></math>
+    <p>The bed height follows from the bed mass and this voidage. It decides how deep the
+    spray reaches in relative terms and whether material gets to the outlet.</p>
+    <p class="see">The drawing shows bed height and <i>ε</i>. The table below the profiles
+    lists the gas velocity beside the minimum fluidization velocity and the pressure drop,
+    which is the bed weight per area.</p>
+
+    <h3>Where the spray lands</h3>
+    <p>Particles in the way of the drops catch them, as in a wet scrubber. The drop flow falls
+    along the spray path <i>s</i>:</p>
+    <math display="block"><mrow><mfrac><mrow><mi>d</mi><mover><mi>M</mi><mo>˙</mo></mover></mrow><mrow><mi>d</mi><mi>s</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mi>λ</mi><mover><mi>M</mi><mo>˙</mo></mover><mo>,</mo><mspace width="2em"></mspace><mi>λ</mi><mo>=</mo><mfrac><mrow><mn>3</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mfrac><mrow><mn>1</mn><mo>−</mo><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></mfrac><mfrac><mrow><mi>η</mi></mrow><mrow><msub><mi>d</mi><mtext>32</mtext></msub></mrow></mfrac></mrow></math>
+    <p><math><mrow><msub><mi>d</mi><mtext>32</mtext></msub></mrow></math> is the Sauter diameter, the size with the same ratio
+    of volume to surface as the whole bed. <math><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></math> is the voidage
+    inside the spray, where the atomizing air thins the bed. The efficiency <i>η</i> is the
+    share of the drops heading for a particle that hit it and do not follow the gas around
+    it. It depends on the Stokes number</p>
+    <math display="block"><mrow><mi>St</mi><mo>=</mo><mfrac><mrow><msub><mi>ρ</mi><mtext>drop</mtext></msub><mi>u</mi><msubsup><mi>d</mi><mtext>drop</mtext><mn>2</mn></msubsup></mrow><mrow><mn>18</mn><mi>μ</mi><msub><mi>d</mi><mtext>32</mtext></msub></mrow></mfrac></mrow></math>
+    <p>with the drop speed <i>u</i> relative to the gas. Fast or large drops have a high St and
+    hit. At 40 µm and 20 m/s against 500 µm particles nearly all of them do. The reach is
+    the depth in which 95 % of the drops are caught, 3/<i>λ</i>:</p>
+    <table>
+      <thead><tr><th scope="col">Change to the default case</th><th scope="col">Reach</th></tr></thead>
+      <tbody>
+        <tr><td>None: 40 µm drops, jet voidage 0.97</td><td>3.2 cm</td></tr>
+        <tr><td>3 µm drops, which partly follow the gas</td><td>4.7 cm</td></tr>
+        <tr><td>Jet voidage 0.99</td><td>9.9 cm</td></tr>
+      </tbody>
+    </table>
+    <p>The bed is about 40 cm deep, so a <b>top spray</b> wets only its uppermost part and a
+    <b>bottom spray</b> only its lowest. In a shallow bed sprayed from below, some drops pass
+    through, dry in the air above and leave as dust.</p>
+    <p class="see">See <b>Spray landing</b> below the drawing. Try the jet voidage and the
+    nozzle position on the <b>Process</b> tab.</p>
+
+    <h3>Drying</h3>
+    <p>Liquid forms a film of thickness <i>δ</i> on part of the surface. The <b>degree of
+    wetting</b> <i>φ</i> is the wetted share. With the water <i>W</i> in the bed and the
+    surface <i>A</i>,</p>
+    <math display="block"><mrow><mi>φ</mi><mo>=</mo><mi>min</mi><mrow><mo>(</mo><mn>1</mn><mo>,</mo><mfrac><mrow><mi>W</mi></mrow><mrow><msub><mi>ρ</mi><mtext>w</mtext></msub><mi>δ</mi><mi>A</mi></mrow></mfrac><mo>)</mo></mrow></mrow></math>
+    <p>Only the wetted share evaporates, while the whole surface takes heat from the air. Air
+    passing a layer of the bed approaches saturation at the temperature of the solids,</p>
+    <math display="block"><mrow><mover><mi>m</mi><mo>˙</mo></mover><mo>=</mo><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>air</mtext></msub><mrow><mo>(</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>in</mtext></msub><mo>)</mo></mrow><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>NTU</mi><mspace width='0.15em'></mspace><mi>φ</mi></mrow></msup><mo>)</mo></mrow><mo>,</mo><mspace width="2em"></mspace><mi>NTU</mi><mo>=</mo><mfrac><mrow><mi>β</mi><msub><mi>ρ</mi><mtext>air</mtext></msub><mi>A</mi></mrow><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>air</mtext></msub></mrow></mfrac></mrow></math>
+    <p>Here <i>Y</i> is the water vapour carried per kg of dry air and <i>β</i> the mass
+    transfer coefficient, from the correlation of Gnielinski for particles in a bed. The
+    surface of a bed is so large, 120 m² in the default case, that the air reaches the solids
+    temperature within a few centimetres. A wetting well below 1 % is then enough to
+    evaporate all the spray.</p>
+    <p>The outlet temperature follows from the heat balance. The default case evaporates
+    14 kg/h of water with 900 kg/h of dry air:</p>
+    <math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>water</mtext></msub><mi>L</mi></mrow><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>air</mtext></msub><msub><mi>c</mi><mtext>p</mtext></msub></mrow></mfrac></mrow></math>
+    <p>With the latent heat <i>L</i> = 2.5 MJ/kg this is about 38 K. The air enters at 90 °C
+    and leaves at 51 °C.</p>
+    <p>The air can take only so much. At these inlet conditions it saturates near 33 °C,
+    after about 21 kg/h of water. Spray beyond that stays in the bed, <i>φ</i> climbs to 1
+    and the bed floods. A real bed would form lumps and collapse, which the model does not
+    describe.</p>
+    <p class="see">Run <b>Batch, too much spray</b>. Watch <b>Degree of wetting</b> and
+    <b>Temperature</b>. <b>Balances</b> in the run monitor shows that water and energy are
+    conserved.</p>
+
+    <h3>Continuous operation</h3>
+    <p>Product leaves through an opening in the side wall so that the bed mass stays at its
+    setpoint. Fluidized solids drain from it like a liquid from an orifice, and nothing leaves
+    while the bed surface is below it.</p>
+    <p>Layering creates no particles. Each particle that leaves must be replaced by a new
+    nucleus, or the bed coarsens until it holds only a few large particles. Nuclei come from
+    an outside feed, from spray that dried to dust, or from a mill.</p>
+    <p><b>Classifying outlet.</b> Air blown into the outlet lets coarse particles fall out and
+    returns the fines. The product size then follows from the balance of numbers. One
+    particle leaves for each nucleus fed, so with 0.02 kg/h of 150 µm nuclei and 6 kg/h of
+    product a particle leaves at about <math><mrow><mn>150</mn><mo>×</mo><mroot><mn>300</mn><mn>3</mn></mroot><mo>≈</mo><mn>1000</mn></mrow></math> µm.
+    Fewer nuclei give coarser product.</p>
+    <p><b>Screens and mill.</b> Withdrawn material is screened. The share between the screens
+    is product, fines return as they are and oversize returns milled. The mill now sets the
+    supply of nuclei, and it depends on how much oversize the bed made some hours before.
+    This delayed feedback can swing without ever settling:</p>
+    <figure>
+      <svg viewBox="0 0 420 232" role="img" aria-label="Median particle size over 40 hours. With oversize milled to 600 µm the swings die out near 815 µm. Milled to 450 µm they continue between about 510 and 1000 µm">
+        <path class="grid" d="M46,196.0H404"/><text x="40" y="200.0" text-anchor="end">400</text>
+        <path class="grid" d="M46,146.9H404"/><text x="40" y="150.9" text-anchor="end">600</text>
+        <path class="grid" d="M46,97.7H404"/><text x="40" y="101.7" text-anchor="end">800</text>
+        <path class="grid" d="M46,48.6H404"/><text x="40" y="52.6" text-anchor="end">1000</text>
+        <text x="46.0" y="212" text-anchor="middle">0</text>
+        <text x="135.5" y="212" text-anchor="middle">10</text>
+        <text x="225.0" y="212" text-anchor="middle">20</text>
+        <text x="314.5" y="212" text-anchor="middle">30</text>
+        <text x="404.0" y="212" text-anchor="middle">40</text>
+        <text class="axisTitle" x="46" y="13">Median size d₅₀ (µm)</text>
+        <path class="water" d="M46.0,171.4L48.2,167.7L50.5,164.2L52.7,160.9L55.0,158.0L57.2,155.2L59.4,152.5L61.7,150.1L63.9,147.3L66.1,143.0L68.4,138.6L70.6,133.9L72.8,129.0L75.1,123.9L77.3,118.5L79.6,112.8L81.8,106.9L84.0,100.7L86.3,94.3L88.5,87.7L90.8,80.9L93.0,74.0L95.2,67.1L97.5,60.6L99.7,54.8L101.9,51.0L104.2,130.2L106.4,165.1L108.7,171.5L110.9,169.1L113.1,166.6L115.4,163.9L117.6,161.5L119.8,159.2L122.1,157.0L124.3,155.1L126.5,153.2L128.8,149.9L131.0,146.4L133.3,142.6L135.5,138.7L137.7,134.5L140.0,130.0L142.2,125.3L144.4,120.4L146.7,115.1L148.9,109.6L151.2,103.8L153.4,97.6L155.6,91.3L157.9,84.8L160.1,78.1L162.4,71.4L164.6,65.0L166.8,59.2L169.1,55.0L171.3,55.3L173.5,151.3L175.8,166.8L178.0,170.0L180.2,167.7L182.5,165.2L184.7,162.8L187.0,160.5L189.2,158.3L191.4,156.1L193.7,153.8L195.9,150.5L198.2,147.1L200.4,143.4L202.6,139.5L204.9,135.4L207.1,131.0L209.3,126.4L211.6,121.6L213.8,116.4L216.0,110.9L218.3,105.2L220.5,99.2L222.8,92.9L225.0,86.4L227.2,79.7L229.5,73.1L231.7,66.6L234.0,60.6L236.2,55.9L238.4,54.6L240.7,141.9L242.9,164.3L245.1,170.2L247.4,168.3L249.6,165.8L251.8,163.4L254.1,161.0L256.3,158.8L258.6,156.6L260.8,154.4L263.0,151.3L265.3,147.9L267.5,144.2L269.8,140.4L272.0,136.4L274.2,132.1L276.5,127.5L278.7,122.7L280.9,117.6L283.2,112.2L285.4,106.5L287.6,100.6L289.9,94.3L292.1,87.9L294.4,81.3L296.6,74.6L298.8,68.0L301.1,61.9L303.3,56.8L305.6,54.4L307.8,74.8L310.0,161.5L312.3,169.8L314.5,168.8L316.7,166.4L319.0,163.9L321.2,161.6L323.4,159.3L325.7,157.1L327.9,154.9L330.2,152.0L332.4,148.7L334.6,145.1L336.9,141.3L339.1,137.3L341.3,133.1L343.6,128.6L345.8,123.9L348.1,118.8L350.3,113.5L352.5,107.9L354.8,102.0L357.0,95.8L359.2,89.4L361.5,82.8L363.7,76.2L366.0,69.5L368.2,63.3L370.4,57.9L372.7,54.5L374.9,59.4L377.2,157.8L379.4,168.7L381.6,169.4L383.9,167.0L386.1,164.5L388.3,162.1L390.6,159.8L392.8,157.6L395.1,155.4L397.3,152.8L399.5,149.5L401.8,146.0L404.0,142.3"/>
+        <path class="heat" d="M46.0,171.4L48.2,167.7L50.5,164.2L52.7,160.9L55.0,158.0L57.2,155.2L59.4,152.5L61.7,150.1L63.9,147.3L66.1,143.0L68.4,138.6L70.6,133.9L72.8,129.0L75.1,123.9L77.3,118.5L79.6,112.8L81.8,106.9L84.0,100.7L86.3,94.3L88.5,87.7L90.8,80.8L93.0,73.9L95.2,66.8L97.5,59.9L99.7,53.5L101.9,48.3L104.2,45.9L106.4,112.4L108.7,122.9L110.9,124.9L113.1,124.2L115.4,122.1L117.6,119.2L119.8,115.7L122.1,111.6L124.3,107.2L126.5,102.4L128.8,97.4L131.0,92.1L133.3,86.7L135.5,81.3L137.7,76.0L140.0,71.3L142.2,67.4L144.4,65.1L146.7,66.3L148.9,76.3L151.2,96.8L153.4,107.6L155.6,111.9L157.9,113.1L160.1,112.8L162.4,111.3L164.6,109.1L166.8,106.4L169.1,103.2L171.3,99.7L173.5,96.0L175.8,92.2L178.0,88.4L180.2,84.8L182.5,81.7L184.7,79.3L187.0,78.1L189.2,78.8L191.4,82.0L193.7,88.0L195.9,94.8L198.2,100.2L200.4,103.5L202.6,105.2L204.9,105.6L207.1,105.1L209.3,103.8L211.6,102.1L213.8,100.1L216.0,97.7L218.3,95.3L220.5,92.8L222.8,90.5L225.0,88.4L227.2,86.8L229.5,85.9L231.7,85.8L234.0,86.8L236.2,88.9L238.4,91.7L240.7,94.7L242.9,97.3L245.1,99.3L247.4,100.5L249.6,100.9L251.8,100.8L254.1,100.2L256.3,99.2L258.6,97.9L260.8,96.4L263.0,94.9L265.3,93.4L267.5,92.1L269.8,90.9L272.0,90.2L274.2,89.8L276.5,90.0L278.7,90.7L280.9,91.8L283.2,93.2L285.4,94.7L287.6,96.1L289.9,97.2L292.1,97.9L294.4,98.2L296.6,98.2L298.8,97.9L301.1,97.3L303.3,96.5L305.6,95.7L307.8,94.8L310.0,93.9L312.3,93.1L314.5,92.6L316.7,92.2L319.0,92.0L321.2,92.2L323.4,92.6L325.7,93.2L327.9,94.0L330.2,94.8L332.4,95.5L334.6,96.0L336.9,96.4L339.1,96.6L341.3,96.7L343.6,96.5L345.8,96.2L348.1,95.7L350.3,95.2L352.5,94.7L354.8,94.2L357.0,93.8L359.2,93.5L361.5,93.3L363.7,93.3L366.0,93.4L368.2,93.6L370.4,93.9L372.7,94.3L374.9,94.8L377.2,95.2L379.4,95.5L381.6,95.7L383.9,95.8L386.1,95.8L388.3,95.7L390.6,95.5L392.8,95.3L395.1,95.0L397.3,94.7L399.5,94.4L401.8,94.2L404.0,94.0"/>
+        <text class="axisTitle" x="225" y="228" text-anchor="middle">Time (h)</text>
+      </svg>
+      <figcaption>Calculated with this model. Oversize milled to 600 µm (orange) settles.
+      Milled to 450 µm (blue) it makes too many nuclei at once: the surface jumps, growth
+      stalls, product stops and the cycle starts again.</figcaption>
+    </figure>
+    <p class="see">Compare <b>Continuous, screen and mill</b> with <b>Screen and mill,
+    oscillating</b>, and change the mill size on the <b>Outlet</b> tab.</p>
+
+    <h3>Chambers and weirs</h3>
+    <p>A horizontal granulator is a row of fluidized chambers. Each has its own air, spray and
+    size distribution, so one can spray and the last one cool. Particles stay different
+    lengths of time in a single mixed bed. A row of beds narrows that spread.</p>
+    <p>Solids move on as a liquid would. Over an <b>overflow</b> weir they spill once the bed
+    stands above the crest, so the crest sets the bed level. Through an <b>underflow</b> gap
+    they flow towards the lower pressure at the distributor, so the gap evens out the bed
+    weights. The last chamber needs an overflow weir.</p>
+    <p>The weir formulas are those for water. They have not been fitted to fluidized solids.</p>
+    <p class="see">Run one of the <b>Three chambers</b> designs, then click a chamber in the
+    drawing to see its distribution and profiles.</p>
+
+    <h3>Numerical solution</h3>
+    <p>The size axis is cut into classes and the bed height into compartments of equal mass.
+    In each step the solver:</p>
+    <ol>
+      <li>advances water and temperature of every compartment with an implicit method, since
+      a film dries in seconds while the bed warms over minutes,</li>
+      <li>moves particles to larger classes with a third-order limited scheme that does not
+      overshoot at steep fronts,</li>
+      <li>adds nuclei, withdraws product and returns milled material.</li>
+    </ol>
+    <p>The growth step is short enough that particles cross at most 0.4 of a class. The growth
+    rate is set so that the mass gained on the grid equals the mass sprayed, which closes the
+    solids balance on any grid.</p>
+    <p class="see">Balances show that nothing was lost in the arithmetic. They do not show
+    that the grid is fine enough. Repeat a run with more <b>Size classes</b> or
+    <b>Compartments</b> on the <b>Solver</b> tab and see whether the results still change.</p>
+
+    <h3>Assumptions and limits</h3>
+    <p>The model has not been compared with experiments. Parts of it, among them the constants
+    of the impingement efficiency, were selected for demonstration and still need
+    checking against the originals. Use the results to compare settings and learn trends. Do
+    not size equipment from them.</p>
+    <table class="limits">
+      <thead><tr><th scope="col">The model assumes</th><th scope="col">What that means</th></tr></thead>
+      <tbody>
+        <tr><td>Growth by layering only</td><td>No agglomeration, attrition or breakage in the bed, even when it is flooded.</td></tr>
+        <tr><td>One size distribution over the height</td><td>No segregation of coarse and fine particles.</td></tr>
+        <tr><td>Bed resolved over height only</td><td>The wetting next to the nozzle is averaged over the cross-section, so local lumping is underrated.</td></tr>
+        <tr><td>Drops stick when they hit</td><td>No drying in flight beyond the overspray you enter, no rebound.</td></tr>
+        <tr><td>Fines stay in the bed</td><td>Dust comes from the spray only. Gas that could carry out particles raises a warning.</td></tr>
+        <tr><td>Free water only</td><td>The solids bind no moisture and dry at a constant rate.</td></tr>
+        <tr><td>One particle density</td><td>No porosity of the layer, and cores and coating weigh the same.</td></tr>
+        <tr><td>Weirs behave as for a liquid</td><td>All sizes pass alike. Hold-up above a crest is indicative.</td></tr>
+      </tbody>
+    </table>
+    <p>The full equations and their sources are in <code>docs/granulator-theory.md</code> of the
+    project.</p>
+  </article>
+  </div>
+</dialog>
+</body>
+</html>

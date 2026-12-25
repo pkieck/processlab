@@ -1,0 +1,56 @@
+/* Styles of the granulator page on top of common/base.css. */
+#field { max-width: 66% }
+#tornado { max-height: 190px }
+#tornado text { font-size: 9.5px; fill: currentColor }
+@media(max-width: 720px) {
+  .subtitle,.cpu { display: none }
+  header { gap: 5px; padding: 12px 2%; flex-wrap: wrap }
+  header button { font-size: 12px; padding: 7px 5px; white-space: nowrap }
+  h1 { font-size: 17px }
+  main { margin-top: 12px; display: block }
+  section { min-height: auto; margin-bottom: 12px }
+  #results { min-height: 610px }
+}
+.panes { max-height: clamp(470px, 66vh, 760px); overflow-y: auto }
+.panes label select,.panes label input[type=text] { width: 50%; padding: 5px 7px }
+.panes label input[type=checkbox] { width: auto }
+.axis path,.axis .tick line { stroke: currentColor; opacity: .35 }
+.rule { stroke: currentColor; opacity: .13 }
+.mark line { stroke: currentColor; stroke-dasharray: 3 3; opacity: .65 }
+.mark text { opacity: .85 }
+.cursor { stroke: currentColor; opacity: .8 }
+.viewport svg { color: #c0cede; width: 100%; height: 100%; display: block }
+.plotArea { position: relative; flex: 1 1 clamp(300px,44vh,520px); height: 0; padding: 0 12px 6px }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 4px; margin-bottom: 10px }
+.card .row h3 { color: var(--teal) }
+.note { background: #f5f9fa; border-radius: 6px; padding: 8px 10px; margin: 8px 0 }
+#warnings { padding: 0 18px }
+#warnings p { color: #b74922; margin: 10px 0 }
+.below { padding: 12px 16px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.below svg { width: 100%; height: auto; color: var(--muted) }
+.below h3 { margin-bottom: 4px }
+table { width: 100%; border-collapse: collapse; font-size: 12px }
+th,td { text-align: right; padding: 4px 5px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th:first-child,td:first-child { text-align: left }
+th { color: var(--muted); font-weight: 500 }
+.scroll { overflow-x: auto; padding: 8px 16px 12px }
+textarea { width: 100%; min-height: 120px; font: 12px ui-monospace, monospace; border: 1px solid #ccd7de; border-radius: 6px; padding: 7px }
+#heat { position: absolute; image-rendering: pixelated }
+#overlay { position: absolute; inset: 0 12px 6px; width: calc(100% - 24px); height: calc(100% - 6px) }
+#station { flex: 1; padding: 0 }
+#zoneTable th,#zoneTable td { padding: 4px 3px }
+.split { display: flex; flex: 1 1 clamp(320px,46vh,540px); height: 0 }
+.split .plotArea { flex: 1; height: auto; min-width: 0; padding-left: 0 }
+#vessel { width: 40%; height: 100%; flex: none }
+#vessel .wall { fill: none; stroke: #8fa5b5; stroke-width: 1.6 }
+#vessel .flow { stroke: #c0cede; stroke-width: 1.4; fill: none }
+#vessel .faint { opacity: .7 }
+.below.three { grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 10px 12px }
+.below.three h3 { font-size: 12px }
+#vessel .weir { stroke: #c0cede; stroke-width: 2.4 }
+.bar select + select { margin-left: 8px }
+
+.primer table { margin-top: 14px; font-size: 13px }
+.primer th,.primer td { text-align: left; vertical-align: top; white-space: normal; padding: 7px 12px 7px 0 }
+.primer th { font-weight: 600 }
+.primer svg .axisTitle { font: 500 11.5px -apple-system, BlinkMacSystemFont, sans-serif }

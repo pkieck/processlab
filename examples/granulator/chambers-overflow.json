@@ -1,0 +1,39 @@
+{
+  "mode": "continuous",
+  "nuclei_diameter": 250,
+  "nuclei_spread": 30,
+  "bed_mass": 40,
+  "discharge": "weir",
+  "seed_feed": 1,
+  "chambers": [
+    {
+      "name": "Spray 1",
+      "length": 0.4,
+      "velocity": 1.6,
+      "air_temp": 90,
+      "spray": 10,
+      "weir": "overflow",
+      "weir_height": 0.3
+    },
+    {
+      "name": "Spray 2",
+      "length": 0.4,
+      "velocity": 1.6,
+      "air_temp": 90,
+      "spray": 10,
+      "weir": "overflow",
+      "weir_height": 0.3
+    },
+    {
+      "name": "Cooler",
+      "length": 0.4,
+      "velocity": 1.6,
+      "air_temp": 40,
+      "spray": 0,
+      "weir": "overflow",
+      "weir_height": 0.3
+    }
+  ],
+  "duration": 20,
+  "interval": 0.25
+}

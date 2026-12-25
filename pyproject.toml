@@ -1,0 +1,90 @@
+[project]
+name = "processlab"
+version = "0.1.0"
+description = "Spray dryer, fluidized bed granulator and belt dryer models behind one local dashboard"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "numpy>=2",
+    "scipy>=1.18.1",
+    "torch>=2.6,<3",
+]
+
+[project.scripts]
+processlab = "processlab.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.11", "mypy>=1.15", "numpydoc>=1.8"]
+
+[build-system]
+requires = ["scikit-build-core>=0.10,<1", "nanobind>=2.4,<3"]
+build-backend = "scikit_build_core.build"
+
+[tool.scikit-build]
+wheel.packages = ["processlab"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+# The three apps keep test files of the same name. cases.py serves the spray dryer
+# tests, build.py the tests of the standalone pages.
+addopts = "--import-mode=importlib"
+pythonpath = ["tests/spraydryer", "js"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 96
+src = [".", "js", "tests/spraydryer"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I",  # style, errors, imports
+    "D",    # docstrings, numpydoc layout
+    "ANN",  # annotations on every function
+    "N",    # naming
+    "UP", "B", "C4", "SIM", "RET", "PIE", "PT", "PTH", "PERF", "RUF",
+]
+ignore = [
+    "ANN401",  # parsed JSON is Any until a case has read it
+    "N803", "N806",  # symbols of the equations keep their case
+    "RUF001", "RUF002", "RUF003",  # ×, ° and – are meant
+    "PT011",  # models raise plain ValueError for any bad input
+    "PT018",  # related checks read better in one assert
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests state their point in one line. Fixtures and parameters need no types.
+"tests/**" = ["ANN001", "ANN2", "D205", "D400", "D401", "E731"]
+
+[tool.numpydoc_validation]
+# Every public function documents its parameters and what it returns or yields.
+checks = [
+    "all",
+    "ES01", "EX01", "SA01",  # extended summary, examples and see-also stay optional
+    "GL01", "GL08",  # summary on the first line, and ruff D already demands docstrings
+    "SS05", "SS06",  # summaries may be noun phrases and may wrap
+    "RT02", "PR09", "RT05", "YD01",
+]
+exclude = ['^tests\.', '\.__init__$']
+
+[tool.mypy]
+files = ["processlab", "js/build.py"]
+python_version = "3.12"
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["scipy.*"]
+ignore_missing_imports = true

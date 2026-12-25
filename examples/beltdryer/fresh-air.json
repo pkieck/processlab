@@ -1,0 +1,31 @@
+{
+  "zones": [
+    {
+      "name": "Zone 1",
+      "length": 4,
+      "air_temp": 140,
+      "velocity": 0.8,
+      "direction": "up",
+      "recirculation": 0,
+      "turn": false
+    },
+    {
+      "name": "Zone 2",
+      "length": 4,
+      "air_temp": 120,
+      "velocity": 0.8,
+      "direction": "down",
+      "recirculation": 0,
+      "turn": false
+    },
+    {
+      "name": "Zone 3",
+      "length": 4,
+      "air_temp": 90,
+      "velocity": 0.6,
+      "direction": "up",
+      "recirculation": 0,
+      "turn": false
+    }
+  ]
+}

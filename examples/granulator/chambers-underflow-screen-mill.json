@@ -1,0 +1,41 @@
+{
+  "mode": "continuous",
+  "nuclei_diameter": 250,
+  "nuclei_spread": 30,
+  "bed_mass": 40,
+  "discharge": "screen-mill",
+  "mill_diameter": 600,
+  "chambers": [
+    {
+      "name": "A",
+      "length": 0.4,
+      "velocity": 1.6,
+      "air_temp": 90,
+      "spray": 10,
+      "weir": "underflow",
+      "weir_height": 0.03
+    },
+    {
+      "name": "B",
+      "length": 0.4,
+      "velocity": 1.6,
+      "air_temp": 90,
+      "spray": 10,
+      "weir": "underflow",
+      "weir_height": 0.03
+    },
+    {
+      "name": "C",
+      "length": 0.4,
+      "velocity": 1.6,
+      "air_temp": 90,
+      "spray": 10,
+      "weir": "overflow",
+      "weir_height": 0.3
+    }
+  ],
+  "classes": 300,
+  "max_diameter": 3000,
+  "duration": 30,
+  "interval": 0.25
+}

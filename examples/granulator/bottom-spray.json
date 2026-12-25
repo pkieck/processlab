@@ -1,0 +1,6 @@
+{
+  "nozzle": "bottom",
+  "nozzle_height": 0,
+  "bed_mass": 4,
+  "jet_voidage": 0.985
+}

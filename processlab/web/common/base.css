@@ -1,0 +1,122 @@
+/* Layout and controls shared by all apps. Each app adds its own style.css after this. */
+:root {
+  font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172d40; background: #f0f4f6;
+  --line: #dce4e9; --muted: #587082; --teal: #00796f;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body,h1,h2,h3,p { margin: 0 }
+header,.bar,.row,.tabs,.overlays,.playback,.metrics { display: flex; align-items: center; gap: 10px }
+header { background: white; border-bottom: 1px solid var(--line); padding: 15px 3%; }
+header svg,.plain { color: var(--teal) }
+h1 { font-size: 21px; letter-spacing: -.7px }
+h2 { font-size: 17px; letter-spacing: -.35px }
+h3 { font-size: 14px }
+.space { flex: 1 }
+.subtitle,.cpu,.muted,p,footer,.foot,.metrics { color: var(--muted); font-size: 12px }
+.subtitle { border-left: 1px solid var(--line); margin-left: 6px; padding-left: 16px; font-size: 14px }
+.cpu { margin-right: 12px; font-family: ui-monospace, monospace }
+button,input,select { color: inherit; background: white; font: inherit; border: 1px solid #ccd7de; border-radius: 6px; padding: 7px 10px; min-width: 0; accent-color: var(--teal) }
+button,select,summary,input[type=range],input[type=checkbox] { cursor: pointer }
+button,select { font-size: 13px; font-weight: 500 }
+button:hover,select:hover { background: #f0f7f7; border-color: #9fb6bf }
+button:disabled { opacity: .5; cursor: default }
+.plain { border: 0; padding: 6px 3px; font-weight: 600 }
+main { margin: 24px auto 0; width: min(96%,1540px); display: grid; grid-template-columns: minmax(292px, .95fr) minmax(365px,1.56fr) minmax(300px,1fr); gap: 18px; align-items: start }
+section { border: 1px solid var(--line); border-radius: 13px; overflow: hidden; background: white; box-shadow: 0 2px 4px #25436006; display: flex; flex-direction: column; min-height: clamp(666px,84vh,920px) }
+.bar,.row,.metrics { justify-content: space-between }
+.bar { height: 62px; padding: 0 18px; border-bottom: 1px solid var(--line) }
+#setup .bar { border: 0 }
+#designs { padding: 0 16px 10px; font-size: 13px }
+#design { flex: 1; width: 0 }
+#designNote { margin-top: 6px }
+.tabs { padding: 0 16px; gap: 15px; border-bottom: 1px solid var(--line) }
+.tabs button { flex: 1; padding: 9px 0; color: var(--muted); border: 0; border-radius: 0; border-bottom: 2px solid transparent }
+.tabs .selected { color: var(--teal); border-color: currentColor; font-weight: 650 }
+.panes { padding: 16px; flex: 1 }
+#editor { width: 100%; height: clamp(180px,25vh,310px); background: #f5f9fa; border-radius: 8px; margin-bottom: 8px }
+#editor circle { cursor: grab; fill: white; stroke: var(--teal); stroke-width: 2 }
+#editor circle:hover { fill: #8ef1db }
+svg text { font: 11px ui-monospace, monospace; fill: currentColor }
+.vertex { display: grid; grid-template-columns: 15px 1fr 1fr 1.4fr 19px; gap: 5px; align-items: center; margin: 7px 0; color: var(--muted); font-size: 12px }
+.vertex input { padding: 7px 5px; width: 100%; color: #183143; font-size: 13px }
+.vertex button { padding: 0; border: none; font-size: 18px; color: var(--muted) }
+input:disabled { background: #f2f5f6 }
+p { line-height: 1.5; margin-top: 12px }
+.actions { padding: 15px 16px; border-top: 1px solid var(--line) }
+.primary { width: 100%; background: var(--teal); border: none; border-radius: 7px; color: white; height: 42px; font-weight: 600; font-size: 14px }
+.primary:hover { background: #00645c }
+#message,#storageWarning { margin: 0 0 10px; color: #b74922 }
+.panes label { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 13px; margin: 6px 0 }
+.panes label input { width: 33%; padding: 5px 7px }
+.group { margin: 16px 0 10px; color: var(--teal); border-bottom: 1px solid var(--line); padding-bottom: 7px }
+.group:first-child { margin-top: 0 }
+.viewport { position: relative; flex: 1; display: flex; flex-direction: column; color: #c0cede; background-color: #102334; background-image: radial-gradient(#344657 0.65px, transparent .9px); background-size: 18px 18px }
+.overlays { font-size: 12px; gap: 11px; padding: 15px; flex-wrap: wrap }
+.overlays label { display: flex; align-items: center; gap: 5px }
+.overlays input { margin: 0; accent-color: #4cd7ba }
+#cells,#timestamp,#ticks,#step,#balances { font: 12px ui-monospace, monospace }
+.sectionView { overflow: hidden; position: relative; height: 0; flex: 1 1 clamp(400px,52vh,565px) }
+#plot,#fieldMap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+#progress { padding: 12px 18px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line) }
+#done { width: 100%; accent-color: var(--teal); margin: 6px 0 }
+#legend { margin: 8px auto 15px; width: 77% }
+#ramp { height: 8px; border-radius: 2px; margin-bottom: 7px }
+#tip { position: absolute; pointer-events: none; background: #041420e6; border-radius: 5px; padding: 8px; font-size: 12px; color: white }
+.playback { height: 68px; padding: 0 18px }
+#play { border: none; width: 33px; height: 33px; background: #e2f5f1; color: var(--teal); border-radius: 50%; padding: 0 }
+#time { flex: 1; padding: 0 }
+#timestamp { white-space: nowrap }
+#status { font-size: 12px; padding: 5px 9px; background: #e3f6ee; color: #007554; border-radius: 6px; font-weight: 600 }
+#status[data-busy=true] { background: #e7effc; color: #305897 }
+.metrics { padding: 18px; border-bottom: 1px solid var(--line) }
+.reversal { padding: 10px 18px; border-bottom: 1px solid var(--line) }
+.metrics div { flex: 1 }
+.metrics strong { margin-top: 6px; display: block; font-size: 21px; font-weight: 600; color: #142e43; letter-spacing: -.5px }
+small { font-size: 12px; color: var(--muted); font-weight: 400; letter-spacing: 0 }
+#charts { flex: 1; display: flex; flex-direction: column }
+.chart { padding: 10px 16px 6px; border-bottom: 1px solid var(--line); flex: 1 }
+.chart select { margin-left: -5px; padding: 4px 1px; border: none; max-width: 67% }
+.chart svg { display: block; width: 100%; height: auto; max-height: 158px; color: var(--muted) }
+.chart strong { font-size: 16px }
+details { padding: 16px 18px; font-size: 13px; border-bottom: 1px solid var(--line) }
+#error { float: right; color: var(--teal); font-weight: 600 }
+#balances .row { margin-top: 7px }
+.foot { padding: 11px 18px }
+footer { text-align: center; padding: 17px 12px; line-height: 1.6 }
+@media(max-width: 1060px) {
+  main { grid-template-columns: minmax(285px,1fr) 1.5fr; gap: 12px }
+  #monitor { grid-column: 1/-1; min-height: auto }
+  #charts { display: grid; grid-template-columns: repeat(auto-fit,minmax(275px,1fr)) }
+}
+#theory { width: min(94vw,960px); height: min(90vh,900px); padding: 0; border: 0; border-radius: 13px; color: inherit; overflow: hidden }
+#theory::backdrop { background: #10233499 }
+.primer { display: grid; grid-template-columns: 205px minmax(0,1fr); height: calc(100% - 62px) }
+#topics { padding: 14px 10px; border-right: 1px solid var(--line); overflow-y: auto }
+#topics button { display: block; width: 100%; text-align: left; border: 0; padding: 8px }
+.primer article { padding: 22px 28px 40px; overflow-y: auto; line-height: 1.6 }
+.primer h3 { font-size: 17px; margin-top: 34px; scroll-margin-top: 18px }
+.primer h3:first-child { margin-top: 0 }
+.primer p,.primer ol { font-size: 14px; line-height: 1.6; color: inherit; max-width: 66ch; margin: 10px 0 0 }
+.primer ol { padding-left: 22px }
+.primer math { font-size: 1.1em }
+.primer math[display=block] { margin: 14px 0; overflow-x: auto; overflow-y: hidden; padding: 3px 0 }
+.primer .see { background: #f0f7f7; border-radius: 6px; padding: 9px 12px; font-size: 13px }
+.limits td:first-child { width: 36%; font-weight: 600 }
+.primer figure { margin: 18px 0 0; max-width: 560px }
+.primer figure svg { display: block; width: 100%; color: #4a6374 }
+.primer figcaption { font-size: 12px; color: var(--muted); margin-top: 6px }
+.primer svg path { fill: none; stroke-width: 2; stroke-linejoin: round }
+.primer svg .grid { stroke: #e0e9ed; stroke-width: 1 }
+.primer svg .heat { stroke: #de622b }
+.primer svg .water { stroke: #2674cb }
+@media(max-width: 720px) {
+  .primer { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) }
+  #topics { display: flex; border-right: 0; border-bottom: 1px solid var(--line); padding: 6px 10px; overflow-x: auto }
+  #topics button { flex: none; width: auto; white-space: nowrap }
+  .primer article { padding: 16px 16px 32px }
+}
+/* Inside the tabbed shell the tab already names the app. */
+.embedded header > svg,.embedded header > h1 { display: none }
+.embedded .subtitle { border: 0; margin: 0; padding: 0 }

@@ -1,0 +1,48 @@
+{
+  "zones": [
+    {
+      "name": "Zone 1",
+      "length": 4,
+      "air_temp": 140,
+      "velocity": 0.8,
+      "direction": "up",
+      "recirculation": 0.5,
+      "turn": false,
+      "supply": {
+        "Cooler": 0.3
+      }
+    },
+    {
+      "name": "Zone 2",
+      "length": 4,
+      "air_temp": 120,
+      "velocity": 0.8,
+      "direction": "down",
+      "recirculation": 0.5,
+      "turn": false,
+      "supply": {
+        "Cooler": 0.3
+      }
+    },
+    {
+      "name": "Zone 3",
+      "length": 4,
+      "air_temp": 90,
+      "velocity": 0.6,
+      "direction": "up",
+      "recirculation": 0.6,
+      "turn": false,
+      "supply": {}
+    },
+    {
+      "name": "Cooler",
+      "length": 2,
+      "air_temp": 20,
+      "velocity": 0.8,
+      "direction": "up",
+      "recirculation": 0,
+      "turn": false,
+      "supply": {}
+    }
+  ]
+}

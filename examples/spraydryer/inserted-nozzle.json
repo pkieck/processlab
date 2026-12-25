@@ -1,0 +1,13 @@
+{
+  "profile": [[0.5, 0], [0.5, 0.36], [0.5, 1.2], [0.2, 1.85], [0.2, 2]],
+  "patches": [
+    {"kind": "gas_inlet", "name": "Hot air", "air": 0.45, "air_temp": 165, "swirl_angle": 35},
+    {"kind": "atomizer", "name": "Nozzle", "depth": 0.28, "angle": 25, "speed": 4, "spray": 0.38},
+    {"kind": "axis", "name": "Axis"},
+    {"kind": "wall", "name": "Upper barrel", "segment": 0, "heat_transfer": 12, "ambient": 20},
+    {"kind": "wall", "name": "Lower barrel", "segment": 1, "heat_transfer": 12, "ambient": 20},
+    {"kind": "wall", "name": "Cone", "segment": 2, "heat_transfer": 12, "ambient": 20},
+    {"kind": "wall", "name": "Neck", "segment": 3, "heat_transfer": 12, "ambient": 20},
+    {"kind": "outlet", "name": "Exhaust"}
+  ]
+}

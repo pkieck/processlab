@@ -1,0 +1,22 @@
+{
+  "zones": [
+    {
+      "name": "Upper belt",
+      "length": 6,
+      "air_temp": 130,
+      "velocity": 0.8,
+      "direction": "up",
+      "recirculation": 0.5,
+      "turn": false
+    },
+    {
+      "name": "Lower belt",
+      "length": 6,
+      "air_temp": 110,
+      "velocity": 0.8,
+      "direction": "up",
+      "recirculation": 0.5,
+      "turn": true
+    }
+  ]
+}

@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en" data-app="beltdryer">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Belt dryer · Simulation workspace</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../common/base.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="../common/d3.min.js"></script>
+  <script defer src="../common/ui.js"></script>
+  <script defer src="../common/workspace.js"></script>
+  <script defer src="../common/api.js"></script>
+  <script defer src="backend.js"></script>
+  <script defer src="economics.js"></script>
+  <script defer src="../common/economics.js"></script>
+  <script defer src="../common/sensitivity.js"></script>
+  <script defer src="psd.js"></script>
+  <script defer src="flowchart.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <svg width="36" height="32" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 20H30 M6 28H30 M4 12Q9 8 14 12T24 12T32 12 M12 3V7 M18 3V7 M24 3V7"/>
+    <circle cx="6" cy="24" r="4"/><circle cx="30" cy="24" r="4"/>
+  </svg>
+  <h1>Belt dryer</h1><span class="subtitle">Through-circulation drying with a size distribution</span>
+  <div class="space"></div><span class="cpu">NumPy · CPU</span>
+  <button id="openTheory">Theory</button>
+  <button id="load">Import case</button><input id="file" type="file" accept=".json" hidden>
+  <button id="save">Export case</button>
+</header>
+<main inert>
+<section id="setup">
+  <div class="bar"><h2>Case setup</h2><button class="plain" id="reset">Reset</button></div>
+  <div id="designs">
+    <div class="row">
+      <label for="design">Design</label>
+      <select id="design"><option value="" disabled>Custom inputs</option></select>
+      <button id="undoDesign" class="plain" hidden>Undo</button>
+    </div>
+    <p id="designNote"></p>
+  </div>
+  <div class="tabs">
+    <button data-tab="feed" class="selected">Feed</button>
+    <button data-tab="solids">Solids</button>
+    <button data-tab="zones">Zones</button>
+    <button data-tab="solver">Solver</button>
+    <button data-tab="costs">Costs</button>
+  </div>
+  <div class="panes">
+    <div id="feed"></div>
+    <div id="solids" hidden></div>
+    <div id="zones" hidden></div>
+    <div id="solver" hidden>
+      <h3 class="group">Solution</h3>
+      <label>Solve for
+        <select id="method">
+          <option value="run">Steady state</option>
+          <option value="adjoint">Steady state + sensitivities</option>
+        </select>
+      </label>
+      <p id="methodNote" hidden>Adds input sensitivities and the heat influence map on a fixed grid. Increase the stations to check its accuracy.</p>
+      <div id="resolution"></div>
+    </div>
+    <div id="costs" hidden></div>
+  </div>
+  <div class="actions">
+    <p id="storageWarning" role="status" hidden></p>
+    <p id="message" role="alert" hidden></p>
+    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
+  </div>
+</section>
+<section id="results">
+  <div class="bar"><h2>Bed</h2></div>
+  <div id="fieldBar">
+    <select id="phase" data-view="section" aria-label="Phase">
+      <option value="solids">Solids</option>
+      <option value="air">Air</option>
+    </select>
+    <select id="field" data-view="section" aria-label="Quantity"></select>
+    <label for="flowZone" data-view="flowchart" hidden>Zone flows</label>
+    <select id="flowZone" data-view="flowchart" hidden></select>
+  </div>
+  <div class="viewport">
+    <div class="overlays">
+      <select id="view" aria-label="Bed view">
+        <option value="section">2D section</option>
+        <option value="flowchart">Flowchart</option>
+      </select>
+      <span id="cells" data-view="section"></span>
+      <span id="flowState" data-view="flowchart" hidden></span>
+      <div class="space"></div>
+      <div class="overlayOptions">
+        <label data-view="section"><input id="mesh" type="checkbox"> Mesh</label>
+        <label data-view="section"><input id="exhaust" type="checkbox" checked> Exhaust links</label>
+        <label data-view="flowchart" hidden><input id="airPaths" type="checkbox" checked> Air flow</label>
+        <label data-view="flowchart" hidden><input id="particlePaths" type="checkbox" checked> Particles</label>
+      </div>
+    </div>
+    <div id="bedView" data-view="section">
+      <div id="readout"></div>
+      <div class="plotArea">
+        <canvas id="heat" aria-hidden="true"></canvas>
+        <svg id="overlay" viewBox="0 0 560 300" aria-label="Bed section along the belt. Feed enters on the left."></svg>
+      </div>
+      <div id="legend"><div id="scaleTitle"></div><div id="ramp"></div><div class="row" id="ticks"></div></div>
+    </div>
+    <div id="flowView" data-view="flowchart" hidden>
+      <div id="flowScroll">
+        <div id="flowDiagram" role="group" aria-label="Particles from feed to product. Select a zone to inspect its flows."></div>
+      </div>
+      <div id="flowKey">
+        <span class="particles">Particles</span><span class="fresh">Fresh air</span>
+        <span class="recycle">Own exhaust</span><span class="reuse">To other zones</span>
+        <span class="vent">Vent</span>
+      </div>
+      <p id="flowHint"></p>
+    </div>
+  </div>
+  <div class="playback" data-view="section">
+    <button disabled id="play" aria-label="Play or pause">▶</button>
+    <input disabled id="station" type="range" min="0" max="0" value="0" aria-label="Position along the belt">
+    <output id="timestamp"></output>
+  </div>
+  <div class="tabs" id="detailTabs" role="tablist" aria-label="Details">
+    <button role="tab" id="profilesTab" aria-controls="profiles" aria-selected="true" class="selected">Profiles</button>
+    <button role="tab" id="flowsTab" aria-controls="flows" aria-selected="false">Zone flows</button>
+    <button role="tab" id="zonesTab" aria-controls="zoneResults" aria-selected="false">Zone results</button>
+    <button role="tab" id="sensitivityTab" aria-controls="sensitivities" aria-selected="false">Sensitivity</button>
+    <button role="tab" id="economyTab" aria-controls="costResults" aria-selected="false">Energy &amp; cost</button>
+  </div>
+  <div class="panel" id="profiles" role="tabpanel" aria-labelledby="profilesTab">
+    <p class="hint">Run a case and move the slider to inspect the particles and bed layers at any position.</p>
+    <div class="below" id="profileCharts" hidden>
+      <div><h3>Water loading by size class</h3><svg id="byClass" viewBox="0 0 300 170"></svg></div>
+      <div><h3 id="profileTitle">Over the bed height</h3><svg id="profile" viewBox="0 0 300 170"></svg></div>
+    </div>
+  </div>
+  <div class="panel" id="flows" role="tabpanel" aria-labelledby="flowsTab" hidden>
+    <div id="flowDetails">
+      <h3 id="zoneTitle"></h3>
+      <div id="flowData" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="panel" id="zoneResults" role="tabpanel" aria-labelledby="zonesTab" hidden>
+    <p class="hint">Run a case to compare air, heat and water loading across zones.</p>
+    <div class="scroll" id="zoneComparison" hidden><table id="zoneTable" aria-label="Results by zone"></table></div>
+  </div>
+  <div class="panel" id="sensitivities" role="tabpanel" aria-labelledby="sensitivityTab" hidden>
+    <p class="hint">Set <b>Solver → Solve for</b> to <b>Steady state + sensitivities</b> and run to see how each input changes the results.</p>
+    <div class="chart" id="sensitivity" hidden>
+      <div class="row"><h3>Sensitivity</h3>
+        <select id="sensitivityOutput" aria-label="Output to differentiate"></select>
+        <select id="sensitivityUnit" aria-label="Unit of the sensitivities">
+          <option value="relative">%/%</option>
+          <option value="unit">unit/%</option>
+        </select>
+      </div>
+      <small id="sensitivityInfo"></small>
+      <div id="sensitivityPlot" tabindex="0" aria-label="Sensitivities to all inputs">
+        <svg id="tornado" viewBox="0 0 480 185" aria-label="Change of the outputs for a 1 % rise of each input"></svg>
+      </div>
+      <div class="row"><button id="showHeat">Heat influence map</button></div>
+      <p id="heatHint" hidden></p>
+    </div>
+  </div>
+  <div class="panel" id="costResults" role="tabpanel" aria-labelledby="economyTab" hidden>
+    <div class="chart" id="economy">
+      <h3>Energy and cost</h3>
+      <div id="economics"></div>
+      <small>Heat above the fresh air temperature. Set prices and recovery assumptions under Costs.</small>
+    </div>
+  </div>
+</section>
+<section id="monitor">
+  <div class="bar"><h2>Results</h2><span id="status" role="status">Ready</span></div>
+  <div class="metrics">
+    <div>Product water loading<strong id="mMoisture"></strong></div>
+    <div>Mass above target<strong id="mAbove"></strong></div>
+  </div>
+  <div class="metrics">
+    <div>Evaporation<strong id="mEvaporation"></strong></div>
+    <div>Heat per kg water<strong id="mEnergy"></strong></div>
+  </div>
+  <div id="warnings"></div>
+  <div id="charts" hidden></div>
+  <details>
+    <summary>Balance checks <span id="error"></span></summary>
+    <div id="balances"></div>
+  </details>
+  <div class="row foot"><span id="step"></span><button class="plain" id="saveResults" disabled>↓ Results JSON</button></div>
+</section>
+</main>
+<footer>Steady state. Each size class in each bed layer has its own water loading and temperature. See the README for the equations and limits.</footer>
+<dialog id="theory" aria-labelledby="theoryTitle">
+  <div class="bar"><h2 id="theoryTitle">Theory primer</h2><button class="plain" id="closeTheory">Close</button></div>
+  <div class="primer">
+  <nav id="topics" aria-label="Theory topics"></nav>
+  <article>
+    <h3>How a belt dryer works</h3>
+    <p>Wet particles lie as a bed on a perforated belt and ride slowly through a row of zones.
+    In each zone a fan blows hot air through the bed, up or down. The air gives off heat and
+    carries the evaporated water away. In the default case a bed 116 mm deep takes 80 minutes
+    to travel 12 m.</p>
+    <p>The simulation follows one slice of bed along the belt. The slice is cut into layers over
+    its height, and each layer holds every size class. Each class in each layer has its own
+    <b>water loading</b> <i>X</i>, in kg water per kg dry solids, and its own temperature. The
+    result is the steady state, with time standing for position.</p>
+    <p>Three things can hold drying back: how much water the air can carry, how fast vapour
+    leaves the surface, and how fast water moves inside a particle. Which one does so changes
+    along the belt and with particle size.</p>
+
+    <h3>Heating and evaporation</h3>
+    <p>Heat reaches a particle from the air and vapour leaves it. Per area of belt, a size class
+    exchanges</p>
+    <math display="block"><mrow><mi>q</mi><mo>=</mo><mi>H</mi><mrow><mo form="prefix" stretchy="false">(</mo><mover><mi>T</mi><mo>¯</mo></mover><mo>−</mo><mi>T</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo>,</mo><mspace width="2em"></mspace><mover><mi>m</mi><mo>˙</mo></mover><mo>=</mo><mi>K</mi><mspace width="0.15em"></mspace><mi>f</mi><mrow><mo form="prefix" stretchy="false">(</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mrow><mo form="prefix" stretchy="false">(</mo><mi>T</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo>−</mo><mover><mi>Y</mi><mo>¯</mo></mover><mo form="postfix" stretchy="false">)</mo></mrow></mrow></math>
+    <p>Here <math><mrow><mover><mi>T</mi><mo>¯</mo></mover></mrow></math> and <math><mrow><mover><mi>Y</mi><mo>¯</mo></mover></mrow></math> are the mean temperature and humidity of the air in the
+    layer, and <math><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub></mrow></math> is the humidity of air saturated at the particle temperature. The factor
+    <i>f</i> is 1 for a wet surface and falls as the particle dries. The conductances <i>H</i> and
+    <i>K</i> grow with the surface of the class and with its Nusselt and Sherwood numbers. In
+    a packed bed of voidage <i>ψ</i> these are higher than for a single sphere (Gnielinski):</p>
+    <math display="block"><mrow><mi>Nu</mi><mo>=</mo><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mn>1.5</mn><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo>(</mo><mn>2</mn><mo>+</mo><msqrt><mrow><msubsup><mi>Nu</mi><mtext>lam</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>Nu</mi><mtext>turb</mtext><mn>2</mn></msubsup></mrow></msqrt><mo>)</mo></mrow></mrow></math>
+    <p>A 4 mm particle in air at 0.8 m/s reaches Nu ≈ 24, against 2 for a sphere in still gas.</p>
+    <p><b>Wet-bulb temperature.</b> A wet particle warms until evaporation uses all the heat that
+    arrives. It then holds that temperature, far below the air. Air at 140 °C keeps it at 40 °C
+    if the air is fresh, and at 49 °C with the humid mix that enters zone 1 of the default
+    case.</p>
+    <p><b>Condensation.</b> Air that has passed the lower layers is nearly saturated. Where it
+    meets a colder bed, water condenses and the bed gets wetter before it dries.</p>
+    <p class="see">Show <b>Solids → Temperature</b> over the bed. The cool region is still at the
+    wet-bulb temperature.</p>
+
+    <h3>The drying front</h3>
+    <p>A bed has a very large surface, 116 m² per m² of belt in the default case. Air therefore
+    comes close to saturation after a short way through wet particles. Its remaining drying
+    power falls exponentially with the number of transfer units <i>N</i> it has passed:</p>
+    <math display="block"><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><mi>Y</mi><mo>=</mo><mrow><mo form="prefix" stretchy="false">(</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>in</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow><mspace width="0.15em"></mspace><msup><mi>e</mi><mrow><mo>−</mo><mi>N</mi></mrow></msup><mo>,</mo><mspace width="2em"></mspace><mi>N</mi><mo>=</mo><mfrac><mrow><mo>∑</mo><mi>K</mi><mi>f</mi></mrow><mrow><mi>G</mi></mrow></mfrac></mrow></math>
+    <p>where <i>G</i> is the flow of dry air per area. For air at 0.8 m/s entering zone 1, with
+    particles of one size in a wet bed:</p>
+    <table>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Depth that uses 95 % of the drying power</th><th scope="col">Pressure drop of a 116 mm bed</th></tr></thead>
+      <tbody>
+        <tr><td>1 mm</td><td>1 mm</td><td>2800 Pa</td></tr>
+        <tr><td>2 mm</td><td>3 mm</td><td>960 Pa</td></tr>
+        <tr><td>4 mm</td><td>10 mm</td><td>370 Pa</td></tr>
+        <tr><td>8 mm</td><td>30 mm</td><td>160 Pa</td></tr>
+      </tbody>
+    </table>
+    <p>Drying happens in this thin band. The band moves through the bed in the direction of the
+    air and leaves dry, hot particles behind it. Reversing the air between zones lets the dry
+    side change:</p>
+    <figure>
+      <svg viewBox="0 0 420 232" role="img" aria-label="Water loading along the belt in the default case. The bottom layer dries within 2 m of zone 1. The top layer stays wet through zone 1 and dries within 2 m of zone 2. The mean falls steadily to 0.012">
+        <path class="grid" d="M46,196.0H404"/><text x="40" y="200.0" text-anchor="end">0</text>
+        <path class="grid" d="M46,124.3H404"/><text x="40" y="128.3" text-anchor="end">0.5</text>
+        <path class="grid" d="M46,52.7H404"/><text x="40" y="56.7" text-anchor="end">1</text>
+        <text x="46.0" y="212" text-anchor="middle">0</text>
+        <text x="105.7" y="212" text-anchor="middle">2</text>
+        <text x="165.3" y="212" text-anchor="middle">4</text>
+        <text x="225.0" y="212" text-anchor="middle">6</text>
+        <text x="284.7" y="212" text-anchor="middle">8</text>
+        <text x="344.3" y="212" text-anchor="middle">10</text>
+        <text x="404.0" y="212" text-anchor="middle">12</text>
+        <path class="stage" d="M165.3,24V196M284.7,24V196"/>
+        <text class="axisTitle" x="46" y="13">Water loading (kg/kg dry)</text>
+        <path class="mean" d="M46.0,52.7L50.0,50.8L54.0,49.8L57.9,51.7L61.9,54.1L65.9,56.5L69.9,58.9L73.8,61.2L77.8,63.6L81.8,65.8L85.8,68.2L89.8,70.5L93.7,72.8L97.7,75.1L101.7,77.4L105.7,79.7L109.6,82.0L113.6,84.3L117.6,86.6L121.6,88.8L125.6,91.1L129.5,93.4L133.5,95.6L137.5,97.9L141.5,100.2L145.4,102.4L149.4,104.6L153.4,106.9L157.4,109.1L161.4,111.3L165.3,113.6L169.3,116.0L173.3,118.0L177.3,120.1L181.2,122.1L185.2,124.2L189.2,126.2L193.2,128.2L197.2,130.2L201.1,132.2L205.1,134.1L209.1,136.1L213.1,138.2L217.0,140.1L221.0,142.1L225.0,144.0L229.0,146.0L233.0,148.0L236.9,149.9L240.9,151.9L244.9,153.9L248.9,155.8L252.8,157.7L256.8,159.7L260.8,161.6L264.8,163.5L268.8,165.5L272.7,167.4L276.7,169.4L280.7,171.3L284.7,173.2L288.6,174.2L292.6,174.8L296.6,175.7L300.6,176.7L304.6,177.8L308.5,178.9L312.5,180.0L316.5,181.1L320.5,182.1L324.4,183.1L328.4,184.2L332.4,185.2L336.4,186.2L340.4,187.2L344.3,188.1L348.3,188.9L352.3,189.7L356.3,190.5L360.2,191.2L364.2,191.8L368.2,192.2L372.2,192.6L376.2,193.0L380.1,193.3L384.1,193.6L388.1,193.9L392.1,194.0L396.0,194.1L400.0,194.2L404.0,194.3"/>
+        <path class="heat" d="M46.0,52.7L50.0,69.9L54.0,94.0L57.9,116.6L61.9,136.5L65.9,154.4L69.9,166.9L73.8,178.2L77.8,183.8L81.8,187.8L85.8,191.2L89.8,192.5L93.7,193.1L97.7,193.6L101.7,194.1L105.7,194.4L109.6,194.6L113.6,194.6L117.6,194.6L121.6,194.6L125.6,194.6L129.5,194.6L133.5,194.6L137.5,194.6L141.5,194.6L145.4,194.6L149.4,194.6L153.4,194.6L157.4,194.6L161.4,194.6L165.3,194.6L169.3,194.6L173.3,194.6L177.3,194.6L181.2,194.6L185.2,194.6L189.2,194.6L193.2,194.6L197.2,194.6L201.1,194.6L205.1,194.6L209.1,194.6L213.1,194.6L217.0,194.6L221.0,194.6L225.0,194.6L229.0,194.6L233.0,194.6L236.9,194.6L240.9,194.6L244.9,194.6L248.9,194.6L252.8,194.6L256.8,194.6L260.8,194.6L264.8,194.6L268.8,194.6L272.7,194.6L276.7,194.6L280.7,194.6L284.7,194.6L288.6,194.6L292.6,194.6L296.6,194.6L300.6,194.6L304.6,194.6L308.5,194.6L312.5,194.6L316.5,194.6L320.5,194.6L324.4,194.6L328.4,194.6L332.4,194.6L336.4,194.6L340.4,194.6L344.3,194.6L348.3,194.6L352.3,194.6L356.3,194.6L360.2,194.6L364.2,194.6L368.2,194.6L372.2,194.6L376.2,194.6L380.1,194.6L384.1,194.6L388.1,194.6L392.1,194.6L396.0,194.6L400.0,194.6L404.0,194.6"/>
+        <path class="water" d="M46.0,52.7L50.0,52.6L54.0,47.1L57.9,44.2L61.9,44.2L65.9,44.2L69.9,44.3L73.8,44.2L77.8,44.3L81.8,44.3L85.8,44.2L89.8,44.2L93.7,44.3L97.7,44.3L101.7,44.2L105.7,44.4L109.6,44.2L113.6,44.2L117.6,44.3L121.6,44.4L125.6,44.2L129.5,44.3L133.5,44.3L137.5,44.2L141.5,44.3L145.4,44.4L149.4,44.3L153.4,44.2L157.4,44.4L161.4,44.2L165.3,44.2L169.3,64.1L173.3,84.0L177.3,103.4L181.2,121.7L185.2,138.1L189.2,153.3L193.2,164.0L197.2,173.9L201.1,181.4L205.1,184.9L209.1,188.1L213.1,190.9L217.0,192.4L221.0,192.9L225.0,193.3L229.0,193.7L233.0,194.1L236.9,194.4L240.9,194.5L244.9,194.6L248.9,194.6L252.8,194.6L256.8,194.6L260.8,194.6L264.8,194.6L268.8,194.6L272.7,194.6L276.7,194.6L280.7,194.6L284.7,194.6L288.6,194.6L292.6,194.6L296.6,194.6L300.6,194.6L304.6,194.6L308.5,194.6L312.5,194.6L316.5,194.6L320.5,194.6L324.4,194.6L328.4,194.6L332.4,194.6L336.4,194.6L340.4,194.6L344.3,194.6L348.3,194.6L352.3,194.6L356.3,194.6L360.2,194.6L364.2,194.6L368.2,194.6L372.2,194.6L376.2,194.6L380.1,194.6L384.1,194.6L388.1,194.6L392.1,194.6L396.0,194.6L400.0,194.6L404.0,194.6"/>
+        <text x="84" y="160">Bottom</text><text x="172" y="60">Top</text><text x="214" y="124">Mean</text>
+        <text x="105.7" y="36" text-anchor="middle">Zone 1 ↑</text><text x="225" y="36" text-anchor="middle">Zone 2 ↓</text><text x="344" y="36" text-anchor="middle">Zone 3 ↑</text>
+        <text class="axisTitle" x="225" y="228" text-anchor="middle">Position along the belt (m)</text>
+      </svg>
+      <figcaption>The default case, calculated with this model: bottom layer (orange), top layer (blue) and the mean of all ten layers (dashed). The top layer first gains water, up to 1.06, because humid air condenses on the cold bed. It dries once zone 2 blows down onto it. The middle of the bed dries last.</figcaption>
+    </figure>
+    <p>While the front is inside the bed, the exhaust leaves saturated. In the default case this
+    lasts for nearly all of the first 9 m. There the air limits drying, so more or hotter air speeds it up
+    and a finer product would not.</p>
+    <p class="see">Move the slider and watch <b>Over the bed height</b> under <b>Profiles</b>.
+    Compare with <b>Two belts with a transfer</b>, which mixes the bed halfway.</p>
+
+    <h3>The drying curve</h3>
+    <p>Above the <b>critical loading</b> <math><mrow><msub><mi>X</mi><mtext>cr</mtext></msub></mrow></math> the surface stays wet and <i>f</i> = 1. This is
+    the constant-rate period. Below it the solids hold the water back and the rate falls to
+    zero at the <b>equilibrium loading</b> <math><mrow><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></math>, the water the solids keep:</p>
+    <math display="block"><mrow><mi>f</mi><mo>=</mo><msup><mrow><mrow><mo>(</mo><mfrac><mrow><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow><mrow><msub><mi>X</mi><mtext>cr</mtext></msub><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></mfrac><mo>)</mo></mrow></mrow><mrow><mi>n</mi></mrow></msup><mspace width="2em"></mspace><mtext>for</mtext><mspace width="0.15em"></mspace><mspace width="0.15em"></mspace><mi>X</mi><mo>&lt;</mo><msub><mi>X</mi><mtext>cr</mtext></msub></mrow></math>
+    <p>With the exponent <i>n</i> = 1 the rate falls in a straight line. A larger <i>n</i> makes the
+    last water slower to remove. As evaporation fades, the particle warms towards the air
+    temperature. Heat-sensitive products are at risk here, not in the constant-rate period.</p>
+    <p>All three values belong to the product. The defaults, 0.5 and 0.01 kg/kg with
+    <i>n</i> = 1, are illustrative. Fit them to a drying test. The equilibrium loading is one
+    constant for all air states, so use the value for the air in the last zone.</p>
+    <p class="see">Set them under <b>Solids</b>, then watch <b>Water loading by size class</b>
+    level off at the equilibrium loading.</p>
+
+    <h3>Particle size</h3>
+    <p>Fines dry first, for two reasons. They have more surface per mass and a higher transfer
+    coefficient, so doubling the diameter takes about three times as long in the same air.
+    Water also has further to go inside a large particle. If you enter a
+    <b>Moisture diffusivity</b> <i>D</i>, the rate cannot exceed</p>
+    <math display="block"><mrow><mo>−</mo><mfrac><mrow><mi>d</mi><mi>X</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mspace width="0.15em"></mspace><mo>≤</mo><mfrac><mrow><mn>60</mn><mi>D</mi></mrow><mrow><msup><mi>d</mi><mrow><mn>2</mn></mrow></msup></mrow></mfrac><mrow><mo form="prefix" stretchy="false">(</mo><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></mrow></math>
+    <p>so doubling the diameter then takes four times as long. For
+    <i>D</i> = 3 × 10<sup>−10</sup> m²/s:</p>
+    <table>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Wet surface, from 1 to 0.5 kg/kg in the inlet air of zone 1</th><th scope="col">Diffusion, time constant</th></tr></thead>
+      <tbody>
+        <tr><td>1 mm</td><td>5 s</td><td>0.9 min</td></tr>
+        <tr><td>2 mm</td><td>16 s</td><td>3.7 min</td></tr>
+        <tr><td>4 mm</td><td>48 s</td><td>15 min</td></tr>
+        <tr><td>8 mm</td><td>2.3 min</td><td>59 min</td></tr>
+      </tbody>
+    </table>
+    <p>Set against 80 minutes on the belt, coarse particles can leave wet while the fines have
+    long been dry and hot:</p>
+    <figure>
+      <svg viewBox="0 0 420 232" role="img" aria-label="Water loading by size class along the belt. Particles of 0.7 mm reach the equilibrium loading early in zone 2. Particles of 24 mm still hold 0.93 at the end. The mean ends at 0.18">
+        <path class="grid" d="M46,196.0H404"/><text x="40" y="200.0" text-anchor="end">0</text>
+        <path class="grid" d="M46,124.3H404"/><text x="40" y="128.3" text-anchor="end">0.5</text>
+        <path class="grid" d="M46,52.7H404"/><text x="40" y="56.7" text-anchor="end">1</text>
+        <text x="46.0" y="212" text-anchor="middle">0</text>
+        <text x="105.7" y="212" text-anchor="middle">2</text>
+        <text x="165.3" y="212" text-anchor="middle">4</text>
+        <text x="225.0" y="212" text-anchor="middle">6</text>
+        <text x="284.7" y="212" text-anchor="middle">8</text>
+        <text x="344.3" y="212" text-anchor="middle">10</text>
+        <text x="404.0" y="212" text-anchor="middle">12</text>
+        <path class="stage" d="M165.3,24V196M284.7,24V196"/>
+        <text class="axisTitle" x="46" y="13">Water loading (kg/kg dry)</text>
+        <path class="mean" d="M46.0,52.7L50.0,51.0L54.0,50.1L57.9,51.4L61.9,53.4L65.9,55.5L69.9,57.6L73.8,59.8L77.8,61.9L81.8,64.1L85.8,66.2L89.8,68.4L93.7,70.6L97.7,72.7L101.7,74.9L105.7,77.1L109.6,79.3L113.6,81.4L117.6,83.6L121.6,85.8L125.6,87.9L129.5,90.1L133.5,92.3L137.5,94.5L141.5,96.6L145.4,98.8L149.4,101.0L153.4,103.2L157.4,105.3L161.4,107.5L165.3,109.6L169.3,112.9L173.3,115.5L177.3,118.0L181.2,120.2L185.2,122.4L189.2,124.4L193.2,126.4L197.2,128.3L201.1,130.2L205.1,132.1L209.1,133.9L213.1,135.7L217.0,137.4L221.0,139.1L225.0,140.7L229.0,142.2L233.0,143.6L236.9,144.9L240.9,146.2L244.9,147.4L248.9,148.5L252.8,149.5L256.8,150.5L260.8,151.5L264.8,152.4L268.8,153.3L272.7,154.1L276.7,155.0L280.7,155.7L284.7,156.5L288.6,157.2L292.6,157.9L296.6,158.5L300.6,159.2L304.6,159.8L308.5,160.4L312.5,161.0L316.5,161.5L320.5,162.0L324.4,162.6L328.4,163.1L332.4,163.6L336.4,164.0L340.4,164.5L344.3,164.9L348.3,165.4L352.3,165.8L356.3,166.2L360.2,166.6L364.2,167.0L368.2,167.4L372.2,167.8L376.2,168.1L380.1,168.5L384.1,168.8L388.1,169.1L392.1,169.5L396.0,169.8L400.0,170.1L404.0,170.4"/>
+        <path class="water" d="M46.0,52.7L50.0,63.3L54.0,69.6L57.9,74.4L61.9,78.1L65.9,83.6L69.9,88.3L73.8,90.8L77.8,94.0L81.8,99.0L85.8,103.3L89.8,105.3L93.7,107.7L97.7,111.7L101.7,116.5L105.7,119.3L109.6,120.9L113.6,123.4L117.6,127.4L121.6,132.0L125.6,134.4L129.5,135.8L133.5,138.1L137.5,141.7L141.5,146.2L145.4,149.1L149.4,150.4L153.4,152.1L157.4,155.1L161.4,159.2L165.3,163.1L169.3,177.3L173.3,184.9L177.3,191.0L181.2,193.6L185.2,194.4L189.2,194.5L193.2,194.6L197.2,194.6L201.1,194.6L205.1,194.6L209.1,194.6L213.1,194.6L217.0,194.6L221.0,194.6L225.0,194.6L229.0,194.6L233.0,194.6L236.9,194.6L240.9,194.6L244.9,194.6L248.9,194.6L252.8,194.6L256.8,194.6L260.8,194.6L264.8,194.6L268.8,194.6L272.7,194.6L276.7,194.6L280.7,194.6L284.7,194.6L288.6,194.6L292.6,194.6L296.6,194.6L300.6,194.6L304.6,194.6L308.5,194.6L312.5,194.6L316.5,194.6L320.5,194.6L324.4,194.6L328.4,194.6L332.4,194.6L336.4,194.6L340.4,194.6L344.3,194.6L348.3,194.6L352.3,194.6L356.3,194.6L360.2,194.6L364.2,194.6L368.2,194.6L372.2,194.6L376.2,194.6L380.1,194.6L384.1,194.6L388.1,194.6L392.1,194.6L396.0,194.6L400.0,194.6L404.0,194.6"/>
+        <path class="heat" d="M46.0,52.7L50.0,51.3L54.0,49.0L57.9,47.4L61.9,46.7L65.9,46.4L69.9,46.2L73.8,46.2L77.8,46.2L81.8,46.2L85.8,46.3L89.8,46.4L93.7,46.4L97.7,46.5L101.7,46.6L105.7,46.8L109.6,46.9L113.6,47.0L117.6,47.1L121.6,47.2L125.6,47.4L129.5,47.5L133.5,47.7L137.5,47.8L141.5,48.0L145.4,48.1L149.4,48.3L153.4,48.5L157.4,48.6L161.4,48.8L165.3,49.0L169.3,49.2L173.3,49.5L177.3,49.7L181.2,49.9L185.2,50.2L189.2,50.4L193.2,50.6L197.2,50.9L201.1,51.1L205.1,51.3L209.1,51.6L213.1,51.8L217.0,52.1L221.0,52.3L225.0,52.5L229.0,52.8L233.0,53.0L236.9,53.3L240.9,53.5L244.9,53.7L248.9,54.0L252.8,54.2L256.8,54.5L260.8,54.7L264.8,54.9L268.8,55.2L272.7,55.4L276.7,55.7L280.7,55.9L284.7,56.1L288.6,56.4L292.6,56.6L296.6,56.8L300.6,57.1L304.6,57.3L308.5,57.6L312.5,57.8L316.5,58.0L320.5,58.3L324.4,58.5L328.4,58.7L332.4,59.0L336.4,59.2L340.4,59.4L344.3,59.7L348.3,59.9L352.3,60.1L356.3,60.3L360.2,60.6L364.2,60.8L368.2,61.0L372.2,61.3L376.2,61.5L380.1,61.7L384.1,61.9L388.1,62.2L392.1,62.4L396.0,62.6L400.0,62.9L404.0,63.1"/>
+        <text x="100" y="172" text-anchor="end">0.7 mm</text><text x="398" y="78" text-anchor="end">24 mm</text><text x="300" y="150">Mean</text>
+        <text class="axisTitle" x="225" y="228" text-anchor="middle">Position along the belt (m)</text>
+      </svg>
+      <figcaption>The design <b>Wide size distribution, slow coarse particles</b>, averaged over the bed height: smallest class (blue), largest class (orange) and the mean (dashed). The product averages 0.18 kg/kg, and 38 % of its mass is above the target of 0.1.</figcaption>
+    </figure>
+    <p>The mean loading hides this. Look at <b>Mass above target</b> as well. Even in the default
+    case, which ends at 0.012 kg/kg on average, the wettest particles leave at 0.30.</p>
+    <p class="see">Compare the size classes under <b>Profiles</b>, or pick one class as the
+    quantity shown over the bed.</p>
+
+    <h3>Air through the bed</h3>
+    <p>The space below the belt and the hood above it are each at one pressure, so every position
+    in a zone sees the same pressure difference. It drives the air through the bed (Ergun) and
+    through the belt:</p>
+    <math display="block"><mrow><mi>Δ</mi><mi>p</mi><mo>=</mo><mi>h</mi><mrow><mo>(</mo><mfrac><mrow><mn>150</mn><mi>μ</mi><msup><mrow><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow></mrow><mrow><mn>2</mn></mrow></msup></mrow><mrow><msup><mi>ψ</mi><mrow><mn>3</mn></mrow></msup><msubsup><mi>d</mi><mn>32</mn><mn>2</mn></msubsup></mrow></mfrac><mi>u</mi><mo>+</mo><mfrac><mrow><mn>1.75</mn><mi>ρ</mi><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow></mrow><mrow><msup><mi>ψ</mi><mrow><mn>3</mn></mrow></msup><msub><mi>d</mi><mn>32</mn></msub></mrow></mfrac><msup><mi>u</mi><mrow><mn>2</mn></mrow></msup><mo>)</mo></mrow><mo>+</mo><mi>ζ</mi><mfrac><mrow><mi>ρ</mi><msup><mi>u</mi><mrow><mn>2</mn></mrow></msup></mrow><mrow><mn>2</mn></mrow></mfrac></mrow></math>
+    <p>Here <i>h</i> is the bed height, <i>u</i> the air velocity ahead of the bed and
+    <math><mrow><msub><mi>d</mi><mn>32</mn></msub></mrow></math> the Sauter diameter, the size with the same volume per surface as the
+    mixture. The belt loss <i>ζ</i> counts velocity heads.</p>
+    <p>Air favours the places that resist least. Cold air is denser and less viscous, so the cold
+    wet feed end passes more of it: 0.92 m/s at the start of zone 1 and 0.78 m/s at its end. A
+    higher belt loss evens this out and costs fan power.</p>
+    <p><b>Lifting.</b> Air blown upwards lifts the bed when its pressure drop exceeds the weight
+    of the bed, 1600 Pa for the wet feed here. The 1 mm particles in the table above would
+    lift. The model warns of this and does not describe it.</p>
+    <p><b>Shrinkage.</b> Particles that shrink let the bed settle. With 60 % volume loss the bed
+    ends at 47 mm instead of 116 mm, and the pressure drop of zone 3 falls by a third.</p>
+    <p class="see">Show <b>Air → Pressure above outlet</b> over the bed. <b>Zone results</b> lists the pressure
+    drop of each zone. Try <b>Shrinking product</b>.</p>
+
+    <h3>Recirculation and cascades</h3>
+    <p>Vented air takes its heat with it. A zone can instead take a share <i>r</i> of its inlet air
+    back from its own exhaust, or draw on the exhaust of another zone. The price is humidity.
+    With evaporation <i>E</i> and dry air flow <math><mrow><mover><mi>M</mi><mo>˙</mo></mover></mrow></math>, a zone on its own settles at</p>
+    <math display="block"><mrow><msub><mi>Y</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>Y</mi><mtext>fresh</mtext></msub><mo>+</mo><mfrac><mrow><mi>r</mi></mrow><mrow><mn>1</mn><mo>−</mo><mi>r</mi></mrow></mfrac><mspace width="0.15em"></mspace><mfrac><mrow><mi>E</mi></mrow><mrow><mover><mi>M</mi><mo>˙</mo></mover></mrow></mfrac></mrow></math>
+    <p>Zone 1 of the default case takes back half its exhaust. Its inlet air holds
+    0.043 kg/kg instead of 0.008, which leaves less room for water and raises the wet-bulb
+    temperature. The designs compare as follows:</p>
+    <table>
+      <thead><tr><th scope="col">Design</th><th scope="col">Fresh air</th><th scope="col">Heat per kg water</th><th scope="col">Product loading</th></tr></thead>
+      <tbody>
+        <tr><td>No recirculation</td><td>56,400 kg/h</td><td>3800 kJ</td><td>0.010</td></tr>
+        <tr><td>Three zones, half recirculated</td><td>25,400 kg/h</td><td>3160 kJ</td><td>0.012</td></tr>
+        <tr><td>Counter-current cascade</td><td>28,200 kg/h</td><td>3140 kJ</td><td>0.010</td></tr>
+        <tr><td>Cooler with heat recovery</td><td>27,700 kg/h</td><td>3070 kJ</td><td>0.011</td></tr>
+      </tbody>
+    </table>
+    <p>A cascade leads fresh air to the last zone first, where the product is driest and needs
+    dry air most. The same air then goes on to the wetter zones.</p>
+    <p class="see">The <b>Flowchart</b> shows where each zone gets its air. Set <b>Own exhaust share</b> and
+    the links to other zones under <b>Zones</b>.</p>
+
+    <h3>Heat balance</h3>
+    <p>A quick check on any zone: evaporation cools the air by roughly</p>
+    <math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><mi>E</mi><mspace width="0.15em"></mspace><mi>L</mi></mrow><mrow><mover><mi>M</mi><mo>˙</mo></mover><mspace width="0.15em"></mspace><msub><mi>c</mi><mi>p</mi></msub></mrow></mfrac></mrow></math>
+    <p>Zone 1 of the default case evaporates 637 kg/h into 18,400 kg/h of dry air. With the latent
+    heat <i>L</i> = 2.5 MJ/kg the estimate is 86 °C. The simulation gives 93 °C, from 140 °C to
+    47 °C, because the air also warms the bed.</p>
+    <p>The heater lifts the mix of fresh and returned air to the set temperature. Its duty divided
+    by the water evaporated is the <b>heat per kg water</b>. It can hardly fall below the latent
+    heat unless heat is recovered from the exhaust. What comes on top leaves with the vented air
+    and the hot product.</p>
+    <p class="see"><b>Energy and cost</b> splits the heat into recoverable and lost parts.
+    Prices and recovery assumptions are under <b>Costs</b>.</p>
+
+    <h3>Sensitivities</h3>
+    <p>A sensitivity tells how much a result <i>y</i> changes when an input <i>p</i> rises by 1 %.
+    As a relative change, in %/%, it is</p>
+    <math display="block"><mrow><mi>S</mi><mo>=</mo><mfrac><mrow><mo>∂</mo><mi>y</mi></mrow><mrow><mo>∂</mo><mi>p</mi></mrow></mfrac><mspace width="0.15em"></mspace><mfrac><mrow><mi>p</mi></mrow><mrow><mi>y</mi></mrow></mfrac></mrow></math>
+    <p>The air temperature of zone 1 has −2.0 %/% on the product loading of the default case.
+    Raising it by 1 %, or 1.4 °C, lowers the loading by about 2 %. One backward pass through
+    the solved dryer (an adjoint) yields the slopes for all inputs at once. It also yields the
+    <b>heat influence map</b>, which shows where in the bed extra heat would act most.</p>
+    <p>These are slopes at the current settings. They hold for small changes only.</p>
+    <p class="see">Set <b>Solver → Solve for</b> to <b>Steady state + sensitivities</b>, run,
+    and open <b>Sensitivity</b>.</p>
+
+    <h3>Numerical solution</h3>
+    <p>Air crosses the bed in a fraction of a second, while the solids take minutes to change. The
+    air is therefore always in balance with the bed it is passing. The solver:</p>
+    <ol>
+      <li>follows the layers one at a time through a zone, in the order the air meets them, with
+      an implicit method that adapts its step,</li>
+      <li>works out how the air spreads along the zone from the resistance of the bed,</li>
+      <li>works out the inlet humidity of every zone from the evaporation and the air links,</li>
+      <li>repeats this until humidity and air flow no longer change.</li>
+    </ol>
+    <p>Exhaust led to a later zone needs no repetition, because that zone is solved afterwards
+    anyway. Exhaust led back to an earlier zone ties the zones in between together. The default
+    case takes 12 passes through a zone, the cascade 24.</p>
+    <p class="see"><b>Balance checks</b> show that no water or heat was lost in the arithmetic.
+    They do not show that the grid is fine enough. Repeat a run with more <b>Layers
+    over the bed height</b>, <b>Stations along the belt</b> or <b>Size classes</b> and see whether the results still change.</p>
+
+    <h3>Assumptions and limits</h3>
+    <p>The model has not been compared with experiments, and the default kinetic constants are
+    not measured. Use the results to compare settings and learn trends. Do not size equipment
+    from them.</p>
+    <table class="limits">
+      <thead><tr><th scope="col">The model assumes</th><th scope="col">What that means</th></tr></thead>
+      <tbody>
+        <tr><td>Steady state</td><td>No start-up, feed changes or belt stops.</td></tr>
+        <tr><td>Air passes evenly through an intact bed</td><td>No cracks, channels or bypass at the belt edges. Real beds that shrink often pull away from the edges.</td></tr>
+        <tr><td>Sizes evenly mixed in the bed</td><td>No segregation on feeding, so no layer of fines that blocks the air.</td></tr>
+        <tr><td>One drying curve for all sizes</td><td>The critical loading often depends on size and drying rate.</td></tr>
+        <tr><td>One equilibrium loading</td><td>No sorption isotherm. Products dried close to equilibrium need the value for the last zone.</td></tr>
+        <tr><td>One temperature and water loading per particle</td><td>No gradients, crust or cracking inside a particle. Surface temperature cannot be judged.</td></tr>
+        <tr><td>Fully mixed exhaust in each zone</td><td>Ducting that separates the humid from the dry end of a zone is not described.</td></tr>
+        <tr><td>No fog</td><td>Air just above a cold bed can exceed saturation by a few percent. Above 105 % a warning appears.</td></tr>
+        <tr><td>No casing losses or leakage</td><td>Real dryers need more heat.</td></tr>
+      </tbody>
+    </table>
+    <p>The full equations and their sources are in <code>docs/beltdryer-theory.md</code> of the
+    project.</p>
+  </article>
+  </div>
+</dialog>
+</body>
+</html>

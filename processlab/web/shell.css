@@ -1,0 +1,22 @@
+/* Tab bar of the shell. The colours follow common/base.css of the apps. */
+:root {
+  font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172d40; background: #f0f4f6;
+  --line: #dce4e9; --muted: #587082; --teal: #00796f; --bar: 46px;
+}
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden }
+#apps { display: flex; align-items: stretch; gap: 6px; height: var(--bar); padding: 0 3%; background: white; border-bottom: 1px solid var(--line); overflow-x: auto }
+#apps strong { align-self: center; margin-right: 18px; font-size: 15px; letter-spacing: -.3px; white-space: nowrap }
+#apps button { display: flex; align-items: center; gap: 8px; padding: 0 14px; font: inherit; font-weight: 500; white-space: nowrap; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer }
+#apps button:hover { color: #172d40; background: #f0f7f7 }
+#apps button[aria-selected=true] { color: var(--teal); border-color: currentColor; font-weight: 650 }
+#apps button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px }
+/* Frames stay laid out while hidden, so a run in another tab keeps drawing at full size. */
+iframe { position: absolute; top: var(--bar); left: 0; width: 100%; height: calc(100% - var(--bar)); border: 0; visibility: hidden }
+iframe.shown { visibility: visible }
+@media(max-width: 720px) {
+  #apps { padding: 0 2%; gap: 0 }
+  #apps strong { display: none }
+  #apps button { padding: 0 10px }
+}

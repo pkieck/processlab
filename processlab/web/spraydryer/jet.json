@@ -1,0 +1,14 @@
+{
+  "profile": [[0.5, 0], [0.5, 1.2], [0.2, 1.85], [0.2, 2]],
+  "patches": [
+    {"kind":"gas_inlet", "name":"Core jet", "outer":0.34, "air":0.34, "air_temp":165, "swirl":0},
+    {"kind":"gas_inlet", "name":"Shroud", "inner":0.34, "air":0.11, "air_temp":80, "swirl":0},
+    {"kind":"atomizer", "name":"Nozzle", "feed":0},
+    {"kind":"axis", "name":"Axis"},
+    {"kind":"wall", "name":"Barrel", "segment":0},
+    {"kind":"wall", "name":"Cone", "segment":1},
+    {"kind":"wall", "name":"Neck", "segment":2},
+    {"kind":"outlet", "name":"Exhaust"}
+  ],
+  "duration": 2
+}

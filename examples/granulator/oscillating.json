@@ -1,0 +1,8 @@
+{
+  "mode": "continuous",
+  "discharge": "screen-mill",
+  "classes": 300,
+  "max_diameter": 3000,
+  "duration": 60,
+  "interval": 0.25
+}

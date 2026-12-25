@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+dist/
+*.pyc
+.DS_Store
+# Pages per app from js/build.py --pages. Only the tabbed page is kept.
+standalone/*.html
+!standalone/processlab.html

@@ -1,0 +1,17 @@
+{
+  "turbulence": "k-epsilon", "drop_diffusion": true, "particle_schmidt": 1,
+  "patches": [
+    {"kind": "gas_inlet", "name": "Core jet", "outer": 0.34, "air": 0.34,
+     "swirl": 0.8, "intensity": 8, "length_scale": 0.025},
+    {"kind": "gas_inlet", "name": "Shroud", "inner": 0.34, "air": 0.11,
+     "air_temp": 95, "swirl": 0.2, "intensity": 4, "length_scale": 0.04},
+    {"kind": "atomizer", "name": "Nozzle", "spray": 0.1, "depth": 0.15,
+     "diameter": 60, "speed": 6, "angle": 12},
+    {"kind": "axis", "name": "Axis"},
+    {"kind": "wall", "name": "Barrel", "segment": 0},
+    {"kind": "wall", "name": "Cone", "segment": 1},
+    {"kind": "wall", "name": "Neck", "segment": 2},
+    {"kind": "outlet", "name": "Exhaust"}
+  ],
+  "nr": 32, "nz": 96, "dt": 0.003, "duration": 1.5
+}

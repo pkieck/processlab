@@ -1,0 +1,6 @@
+{
+  "mode": "continuous",
+  "seed_feed": 0.02,
+  "duration": 40,
+  "interval": 0.25
+}

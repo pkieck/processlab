@@ -1,0 +1,13 @@
+{
+  "patches": [
+    {"kind": "gas_inlet", "name": "Swirling air", "swirl": 3.5, "air": 0.45},
+    {"kind": "atomizer", "name": "Nozzle", "depth": 0.12, "spray": 0.28, "angle": 8, "diameter": 80},
+    {"kind": "axis", "name": "Axis"},
+    {"kind": "wall", "name": "Barrel", "segment": 0},
+    {"kind": "wall", "name": "Cone", "segment": 1},
+    {"kind": "wall", "name": "Neck", "segment": 2},
+    {"kind": "outlet", "name": "Exhaust"}
+  ],
+  "turbulence": "k-epsilon", "drop_diffusion": true, "trajectory_step": 2400,
+  "nr": 16, "nz": 48, "dt": 0.00125, "duration": 6
+}
