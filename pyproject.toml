@@ -3,6 +3,8 @@ name = "processlab"
 version = "0.1.0"
 description = "Spray dryer, fluidized bed granulator and belt dryer models behind one local dashboard"
 requires-python = ">=3.12,<3.14"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "numpy>=2",
     "scipy>=1.18.1",

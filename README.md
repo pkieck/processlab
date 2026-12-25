@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/pkieck/processlab/actions/workflows/ci.yml/badge.svg)](https://github.com/pkieck/processlab/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 [![Live demo](https://img.shields.io/badge/demo-runs%20in%20your%20browser-788851)](https://kieckhefen.eu/processlab/)
 
 **Three differentiable models of solids processing: a spray dryer, a fluidized bed
@@ -156,3 +157,7 @@ uv run --with playwright python tests/browser_shell.py standalone/processlab.htm
 ```
 
 [AGENTS.md](AGENTS.md) holds the conventions for changes.
+
+## Licence
+
+[MIT](LICENSE). The pages include [D3](https://d3js.org/), which has its own ISC licence.
