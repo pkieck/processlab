@@ -94,7 +94,7 @@ ABS = {
     "inlet_humidity": 2e-5,
     "balance": 0.001,
     "evaporation": 0.25,
-    "heater": 0.15,
+    "heater": 0.3,  # kW, see LOOSE below
     "by_layer": 0.0002,
     "moisture_max": 0.001,
     "energy": 1e-5,
@@ -102,16 +102,20 @@ ABS = {
     "vent": 1.5,  # kg/h left of some 18,000 kg/h of air
     "vent_humidity": 2e-5,
 }
-# Heat flows in W to the same 0.15 kW as the heater duty.
+# Heat flows in W to the same 0.3 kW as the heater duty.
 HEATS = ("heat_input", "fuel_power", "powder_heat", "exhaust_loss", "unrecoverable_heat")
 HEATS += ("recoverable_heat", "recoverable_sensible", "recoverable_latent")
-ABS |= dict.fromkeys(HEATS, 150)
+ABS |= dict.fromkeys(HEATS, 300)
+# The recirculation loop stops at a tolerance, and the two solvers can stop a few sweeps
+# apart. Which sweep depends on the machine too, since Node and SciPy round differently on
+# x86 and on ARM. Zone air flows and heater duties then differ by up to 3e-4.
+LOOSE = 5e-4
 
 
 def compare(actual, expected, key="", path=""):
     """Assert that two nested records agree within the solver tolerances."""
     # Costs per kg add up the solver differences of the heater, the product and the air.
-    rel = 2e-4 if ".economics" in path else 1e-4
+    rel = 2e-4 if ".economics" in path else LOOSE if ".summary.zones" in path else 1e-4
     if isinstance(expected, dict):
         assert actual.keys() == expected.keys(), path
         for field in expected:
