@@ -1,36 +1,98 @@
 # Process lab
 
-Three models of solids processing behind one dashboard with a tab per model:
+[![CI](https://github.com/pkieck/processlab/actions/workflows/ci.yml/badge.svg)](https://github.com/pkieck/processlab/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![Live demo](https://img.shields.io/badge/demo-runs%20in%20your%20browser-788851)](https://kieckhefen.eu/processlab/)
 
-| Tab | Model | Solver | Guide |
-| --- | --- | --- | --- |
-| Spray dryer | Axisymmetric gas flow with droplets, transient and steady, with sensitivities | Torch, C++ sweeps | [docs/spraydryer.md](docs/spraydryer.md) |
-| Granulator | Fluidized bed spray granulation, layering and coating, as a population balance | NumPy, SciPy | [docs/granulator.md](docs/granulator.md), [theory](docs/granulator-theory.md) |
-| Belt dryer | Through-circulation belt dryer with a particle size distribution, with sensitivities | NumPy, SciPy | [docs/beltdryer.md](docs/beltdryer.md), [theory](docs/beltdryer-theory.md) |
+**Three differentiable models of solids processing: a spray dryer, a fluidized bed
+granulator and a belt dryer, behind one dashboard.**
 
-The models are separate. They share the server, the page helpers and styles, the humid-air
-properties and the build of the standalone page. Every model exists twice with the same
-results: in Python behind a local server, and in JavaScript inside a single HTML file.
+**[Try it in your browser](https://kieckhefen.eu/processlab/)**. Nothing to install, and
+the models compute on your machine.
 
-## Run
+[![Belt dryer with the sensitivity of the product water loading to every input](docs/img/beltdryer-sensitivity.png)](https://kieckhefen.eu/processlab/#beltdryer)
 
-Without installing anything, open [standalone/processlab.html](standalone/processlab.html)
-in a modern browser. It holds all three models, computes in the browser and works offline.
+## Why
 
-For the Python solvers with the same dashboard:
+I wanted to try adjoint methods on models I know very well. An adjoint gives the
+sensitivity of a result to every input for about the cost of one more solve. So a dashboard
+can do more than show a result: it can rank what moves the product. In the picture above,
+one extra solve ranks all inputs of the belt dryer by their effect on the product water
+loading.
+
+The spray dryer and the belt dryer have these sensitivities. The granulator does not have
+them yet.
+
+> [!NOTE]
+> The models are not validated. None was fitted to a plant or checked against measurements,
+> and the default material constants are illustrative. If you want to use or validate one,
+> [get in touch](https://kieckhefen.eu/#contact).
+
+## The models
+
+| | Model | Sensitivities | Solver | Guide |
+| --- | --- | --- | --- | --- |
+| **Spray dryer** | Axisymmetric gas flow with swirl and droplets that dry on their way down, transient and steady | Adjoint of the steady state | Torch, C++ sweeps | [guide](docs/spraydryer.md) |
+| **Granulator** | Fluidized bed spray granulation by layering: a population balance with bed drying, screens, a mill and chambers with weirs | Not yet | NumPy, SciPy | [guide](docs/granulator.md), [theory](docs/granulator-theory.md) |
+| **Belt dryer** | Through-circulation drying in zones, with a water loading for every particle size in every bed layer | Adjoint of the steady state | NumPy, SciPy | [guide](docs/beltdryer.md), [theory](docs/beltdryer-theory.md) |
+
+| Spray dryer | Granulator | Belt dryer |
+| --- | --- | --- |
+| [![Spray dryer dashboard](docs/img/spraydryer.png)](docs/img/spraydryer.png) | [![Granulator dashboard](docs/img/granulator.png)](docs/img/granulator.png) | [![Belt dryer dashboard](docs/img/beltdryer.png)](docs/img/beltdryer.png) |
+
+What may be worth a look:
+
+- **Two implementations with the same results.** Every solver exists in Python and in
+  JavaScript, and the tests compare them. The JavaScript version runs in a web worker
+  inside a single HTML file that works offline.
+- **Closures follow references.** Drag, heat and mass transfer and drying curves follow
+  published correlations or established codes. The theory guides derive the equations,
+  cite the sources and state the limits.
+- **Balances are checked.** Each run reports its balance errors.
+- **Typed, documented and tested.** Type annotations and numpydoc docstrings on every
+  function, checked by ruff, mypy and numpydoc in pre-commit hooks and in CI.
+
+## Quick start
+
+### In the browser
+
+Use the [live demo](https://kieckhefen.eu/processlab/), or clone the repository and open
+[standalone/processlab.html](standalone/processlab.html) in a modern browser. Pick a design,
+change inputs and press **Run simulation**. **Theory** in each tab shows the equations.
+
+### With the Python solvers
+
+You need [uv](https://docs.astral.sh/uv/), a C++ compiler and CMake. The first `uv sync`
+compiles [native/sweep.cpp](native/sweep.cpp).
 
 ```sh
+git clone https://github.com/pkieck/processlab.git
+cd processlab
 uv sync
 uv run processlab
 ```
 
-Open [127.0.0.1:8765](http://127.0.0.1:8765/). Use `--port` to change the port. The server
-binds to loopback. Stop it with Ctrl+C. The first `uv sync` compiles
-[native/sweep.cpp](native/sweep.cpp) and needs a C++ compiler and CMake.
+Open [127.0.0.1:8765](http://127.0.0.1:8765/). It is the same dashboard, computed by the
+Python solvers. Use `--port` to change the port. The server binds to loopback. Stop it
+with Ctrl+C.
 
 A tab loads its model on first use and keeps it, so a run goes on while another tab is open.
 The address keeps the tab, for example `http://127.0.0.1:8765/#beltdryer`. A model alone,
 without the tabs, is at `/spraydryer/`, `/granulator/` and `/beltdryer/`.
+
+### From Python
+
+```python
+from processlab.beltdryer.adjoint import Adjoint
+from processlab.beltdryer.case import Case
+
+run = Adjoint(Case())                # default case: three zones
+gradient = run.gradient("moisture")  # product water loading against all 35 inputs
+print(gradient["Zone 1.air_temp"])   # -0.00017 kg/kg dry per °C
+```
+
+The guides show more, and [examples/](examples/) holds case files that the dashboard
+imports with **Import case**.
 
 ## Layout
 
@@ -80,7 +142,10 @@ uv run pytest tests/beltdryer       # one app
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
 uv run numpydoc lint $(git ls-files 'processlab/*.py' 'js/*.py' 'benchmarks/*.py')
+uv run pre-commit install           # once: run the linters before each commit
 ```
+
+GitHub Actions runs the same hooks and the tests on every push.
 
 The tests compare the JavaScript solvers with Python and need Node.js for that. The browser
 checks drive the pages in the installed Chrome:
