@@ -52,4 +52,10 @@ jobs:
         with:
           node-version: 24
       - run: uv sync --locked
-      - run: uv run pytest -q ${{ matrix.paths }}
+      - run: uv run pytest -q -rfE ${{ matrix.paths }} | tee pytest.log
+        shell: bash
+        env:
+          COLUMNS: 240
+      # Shows each failed test on the summary page of the run.
+      - if: failure()
+        run: grep -E '^(FAILED|ERROR) ' pytest.log | sed 's/^/::error::/' || true
