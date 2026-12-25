@@ -18,11 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-      - uses: actions/setup-node@v4
+      # The repository uses SHA-256 object names, which checkout reads from v6.0.3 on.
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       # Installs the locked versions and compiles native/sweep.cpp.
@@ -46,12 +45,10 @@ jobs:
           - name: spraydryer
             paths: tests/spraydryer
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
       # The tests compare the Python solvers with the JavaScript solvers in Node.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: uv sync --locked
