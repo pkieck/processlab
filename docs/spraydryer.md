@@ -730,7 +730,7 @@ with costs in € per hour and per kg.
     `φ = ṁ cp,vapour/(Nu π d λ)`, reduces heat transfer to evaporating drops.
   - Below `critical_moisture` the rate is the wet-bulb rate of the local gas times
     `(X − Xeq)/(Xcritical − Xeq)` (a linear characteristic drying curve, as in
-    [Langrish and Kockel](https://doi.org/10.1016/S1385-8947(01)00222-0)). Neither
+    [Langrish and Kockel](https://doi.org/10.1016/S1385-8947(00)00384-3)). Neither
     reference code has a falling-rate law for drops with solids. The transfer
     coefficients use the film temperature of the warming particle, so the rate
     runs up to about 12% above the strictly linear curve.

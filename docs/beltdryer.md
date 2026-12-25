@@ -11,8 +11,8 @@ into size classes within each layer. **Every size class in every layer has its o
 water loading and temperature**, so the model shows fines over-drying while coarse particles
 leave wet, and the wet side of the bed that the air reaches last.
 
-The correlations below were selected for demonstration from the cited sources, which were not
-available while writing. Treat the constants as a first version.
+The correlations below were selected for demonstration and have not been checked against the
+text of the cited sources. Treat the constants as a first version.
 
 ## Run
 
@@ -441,8 +441,12 @@ to check a static deployment.
 ## References
 
 - V. Gnielinski, Wärme- und Stoffübertragung in Festbetten, Chem.-Ing.-Tech. 52 (1980) 228–236.
+  doi:[10.1002/cite.330520306](https://doi.org/10.1002/cite.330520306).
 - S. Ergun, Fluid flow through packed columns, Chem. Eng. Prog. 48 (1952) 89–94.
-- D. A. van Meel, Adiabatic convection batch drying with recirculation of air,
-  Chem. Eng. Sci. 9 (1958) 36–44 (normalized drying curve).
-- E. Glueckauf, Theory of chromatography, part 10, Trans. Faraday Soc. 51 (1955) 1540–1551
-  (linear driving force).
+- D. A. van Meel, Adiabatic convection batch drying with recirculation of air, Chem. Eng. Sci. 9
+  (1958) 36–44.
+  doi:[10.1016/0009-2509(58)87005-0](https://doi.org/10.1016/0009-2509(58)87005-0). (Normalized
+  drying curve.)
+- E. Glueckauf, Theory of chromatography. Part 10. Formulae for diffusion into spheres and their
+  application to chromatography, Trans. Faraday Soc. 51 (1955) 1540–1551.
+  doi:[10.1039/TF9555101540](https://doi.org/10.1039/TF9555101540). (Linear driving force.)

@@ -1684,7 +1684,6 @@ async function start(data) {
     attributeFilter:["open"]
   });
   restored = true;
-  if (!resume) run();
 }
 
 // The primer is static. Its topic list comes from the headings.

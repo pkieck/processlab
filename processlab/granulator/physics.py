@@ -1,5 +1,7 @@
 """Closures in SI units, temperatures in °C. The gas properties are in processlab.gas."""
 
+from math import sqrt
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -116,14 +118,18 @@ def bed_transfer(reynolds: float, voidage: float, number: float) -> float:
     return (1 + 1.5 * (1 - voidage)) * (2 + np.hypot(laminar, turbulent))
 
 
-# Reynolds number limit of each range, then a and b. Table of Löffler (1988) for spheres.
+# Ranges of the Reynolds number with a and b. Table of Löffler (1988) for spheres.
 IMPACT = (
-    (1, 0.65, 3.7),
-    (30, 1.24, 1.95),
-    (50, 1.03, 2.07),
-    (90, 0.506, 1.84),
-    (np.inf, 0.25, 2.0),
+    (0, 1, 0.65, 3.7),
+    (1, 30, 1.24, 1.95),
+    (30, 50, 1.03, 2.07),
+    (50, 90, 0.506, 1.84),
+    (90, np.inf, 0.25, 2.0),
 )
+# a and b hold at the geometric middle of a range, and up to 1 and from 90 in the open ranges.
+IMPACT_AT = np.log([1, *(sqrt(low * high) for low, high, *_ in IMPACT[1:-1]), 90])
+IMPACT_A = np.array([a for *_, a, _ in IMPACT])
+IMPACT_B = np.array([b for *_, b in IMPACT])
 
 
 def impingement(stokes: float, reynolds: float) -> float:
@@ -132,6 +138,9 @@ def impingement(stokes: float, reynolds: float) -> float:
     Inertial deposition of the wet scrubber model (Löffler 1988), as used for
     spray drops on bed particles by Grünewald, Dinkova and Kind (2007).
     stokes = ρ_drop u d_drop² / (18 μ d_particle). reynolds uses the particle diameter.
+    The table gives a and b by ranges of the Reynolds number. They are
+    interpolated in log Re between the middles of the ranges, so the
+    efficiency has no jumps.
 
     Parameters
     ----------
@@ -145,5 +154,6 @@ def impingement(stokes: float, reynolds: float) -> float:
     float
         Impingement efficiency between 0 and 1.
     """
-    a, b = next((a, b) for limit, a, b in IMPACT if reynolds < limit)
-    return (stokes / (stokes + a)) ** b
+    at = np.log(max(reynolds, 1e-300))
+    a, b = np.interp(at, IMPACT_AT, IMPACT_A), np.interp(at, IMPACT_AT, IMPACT_B)
+    return float((stokes / (stokes + a)) ** b)

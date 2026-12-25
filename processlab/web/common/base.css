@@ -44,7 +44,7 @@ svg text { font: 11px ui-monospace, monospace; fill: currentColor }
 .vertex button { padding: 0; border: none; font-size: 18px; color: var(--muted) }
 input:disabled { background: #f2f5f6 }
 p { line-height: 1.5; margin-top: 12px }
-.actions { padding: 15px 16px; border-top: 1px solid var(--line) }
+.actions { padding: 15px 16px; border-bottom: 1px solid var(--line) }
 .primary { width: 100%; background: var(--teal); border: none; border-radius: 7px; color: white; height: 42px; font-weight: 600; font-size: 14px }
 .primary:hover { background: #00645c }
 #message,#storageWarning { margin: 0 0 10px; color: #b74922 }
@@ -87,7 +87,8 @@ details { padding: 16px 18px; font-size: 13px; border-bottom: 1px solid var(--li
 footer { text-align: center; padding: 17px 12px; line-height: 1.6 }
 @media(max-width: 1060px) {
   main { grid-template-columns: minmax(285px,1fr) 1.5fr; gap: 12px }
-  #monitor { grid-column: 1/-1; min-height: auto }
+  /* The monitor holds the run button, so it comes first when it cannot stand beside the rest. */
+  #monitor { grid-column: 1/-1; min-height: auto; order: -1 }
   #charts { display: grid; grid-template-columns: repeat(auto-fit,minmax(275px,1fr)) }
 }
 #theory { width: min(94vw,960px); height: min(90vh,900px); padding: 0; border: 0; border-radius: 13px; color: inherit; overflow: hidden }
@@ -102,6 +103,9 @@ footer { text-align: center; padding: 17px 12px; line-height: 1.6 }
 .primer ol { padding-left: 22px }
 .primer math { font-size: 1.1em }
 .primer math[display=block] { margin: 14px 0; overflow-x: auto; overflow-y: hidden; padding: 3px 0 }
+.primer .eq { display: flex; align-items: center; gap: 14px; max-width: 66ch; margin: 14px 0; font-size: 14px }
+.primer .eq math { flex: 1; min-width: 0; margin: 0 }
+.primer .eq span { color: var(--muted); font-size: 13px }
 .primer .see { background: #f0f7f7; border-radius: 6px; padding: 9px 12px; font-size: 13px }
 .limits td:first-child { width: 36%; font-weight: 600 }
 .primer figure { margin: 18px 0 0; max-width: 560px }

@@ -66,11 +66,6 @@
     </div>
     <div id="costs" hidden></div>
   </div>
-  <div class="actions">
-    <p id="storageWarning" role="status" hidden></p>
-    <p id="message" role="alert" hidden></p>
-    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
-  </div>
 </section>
 <section id="results">
   <div class="bar"><h2>Bed</h2></div>
@@ -176,6 +171,11 @@
 </section>
 <section id="monitor">
   <div class="bar"><h2>Results</h2><span id="status" role="status">Ready</span></div>
+  <div class="actions">
+    <p id="storageWarning" role="status" hidden></p>
+    <p id="message" role="alert" hidden></p>
+    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
+  </div>
   <div class="metrics">
     <div>Product water loading<strong id="mMoisture"></strong></div>
     <div>Mass above target<strong id="mAbove"></strong></div>
@@ -193,64 +193,74 @@
   <div class="row foot"><span id="step"></span><button class="plain" id="saveResults" disabled>↓ Results JSON</button></div>
 </section>
 </main>
-<footer>Steady state. Each size class in each bed layer has its own water loading and temperature. See the README for the equations and limits.</footer>
+<footer>Steady state. Each size class in each bed layer has its own water loading and temperature. See Theory for the equations and limits.</footer>
 <dialog id="theory" aria-labelledby="theoryTitle">
-  <div class="bar"><h2 id="theoryTitle">Theory primer</h2><button class="plain" id="closeTheory">Close</button></div>
+  <div class="bar"><h2 id="theoryTitle">Theory</h2><button class="plain" id="closeTheory">Close</button></div>
   <div class="primer">
   <nav id="topics" aria-label="Theory topics"></nav>
   <article>
-    <h3>How a belt dryer works</h3>
-    <p>Wet particles lie as a bed on a perforated belt and ride slowly through a row of zones.
-    In each zone a fan blows hot air through the bed, up or down. The air gives off heat and
-    carries the evaporated water away. In the default case a bed 116 mm deep takes 80 minutes
-    to travel 12 m.</p>
-    <p>The simulation follows one slice of bed along the belt. The slice is cut into layers over
-    its height, and each layer holds every size class. Each class in each layer has its own
-    <b>water loading</b> <i>X</i>, in kg water per kg dry solids, and its own temperature. The
-    result is the steady state, with time standing for position.</p>
-    <p>Three things can hold drying back: how much water the air can carry, how fast vapour
-    leaves the surface, and how fast water moves inside a particle. Which one does so changes
-    along the belt and with particle size.</p>
+    <h3>Scope and variables</h3>
+    <p>In a through-circulation belt dryer wet particles lie as a bed on a perforated belt and travel through a row of
+    zones. In each zone a fan blows heated air through the bed, upwards or downwards. The air supplies the heat of
+    evaporation and carries the vapour away. Part of the exhaust may be returned to the zone or led to another one.</p>
+    <p>The model calculates the steady state. It follows a slice of the bed along the belt, so that the time <math><mrow><mi>t</mi></mrow></math> (s) stands for the
+    position <math><mrow><mi>x</mi><mo>=</mo><msub><mi>u</mi><mtext>B</mtext></msub><mi>t</mi></mrow></math> (m) at the belt speed <math><mrow><msub><mi>u</mi><mtext>B</mtext></msub></mrow></math> (m/s). The slice is divided into layers over its height, and each layer
+    contains all size classes. Every class in every layer has its own water loading <math><mrow><mi>X</mi></mrow></math> (kg water per kg dry
+    solids) and temperature <math><mrow><mi>T</mi></mrow></math> (°C). The air has a temperature <math><mrow><msub><mi>T</mi><mtext>g</mtext></msub></mrow></math> (°C) and a humidity <math><mrow><mi>Y</mi></mrow></math> (kg vapour per kg dry air).</p>
+    <p>Drying is limited by one of three steps: the uptake of vapour by the air, the transfer from the particle
+    surface to the air, or the transport of water inside the particle. The limiting step changes along the belt and
+    with particle size.</p>
+    <p>Numbers below refer to the default case: 3000&nbsp;kg/h of feed with <math><mrow><mi>X</mi></mrow></math> = 1&nbsp;kg/kg, a bed 116&nbsp;mm high, particles with a median
+    diameter of 4&nbsp;mm, and three zones of 4&nbsp;m each, which the bed passes in 80 minutes.</p>
 
-    <h3>Heating and evaporation</h3>
-    <p>Heat reaches a particle from the air and vapour leaves it. Per area of belt, a size class
-    exchanges</p>
-    <math display="block"><mrow><mi>q</mi><mo>=</mo><mi>H</mi><mrow><mo form="prefix" stretchy="false">(</mo><mover><mi>T</mi><mo>¯</mo></mover><mo>−</mo><mi>T</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo>,</mo><mspace width="2em"></mspace><mover><mi>m</mi><mo>˙</mo></mover><mo>=</mo><mi>K</mi><mspace width="0.15em"></mspace><mi>f</mi><mrow><mo form="prefix" stretchy="false">(</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mrow><mo form="prefix" stretchy="false">(</mo><mi>T</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo>−</mo><mover><mi>Y</mi><mo>¯</mo></mover><mo form="postfix" stretchy="false">)</mo></mrow></mrow></math>
-    <p>Here <math><mrow><mover><mi>T</mi><mo>¯</mo></mover></mrow></math> and <math><mrow><mover><mi>Y</mi><mo>¯</mo></mover></mrow></math> are the mean temperature and humidity of the air in the
-    layer, and <math><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub></mrow></math> is the humidity of air saturated at the particle temperature. The factor
-    <i>f</i> is 1 for a wet surface and falls as the particle dries. The conductances <i>H</i> and
-    <i>K</i> grow with the surface of the class and with its Nusselt and Sherwood numbers. In
-    a packed bed of voidage <i>ψ</i> these are higher than for a single sphere (Gnielinski):</p>
-    <math display="block"><mrow><mi>Nu</mi><mo>=</mo><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mn>1.5</mn><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo>(</mo><mn>2</mn><mo>+</mo><msqrt><mrow><msubsup><mi>Nu</mi><mtext>lam</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>Nu</mi><mtext>turb</mtext><mn>2</mn></msubsup></mrow></msqrt><mo>)</mo></mrow></mrow></math>
-    <p>A 4 mm particle in air at 0.8 m/s reaches Nu ≈ 24, against 2 for a sphere in still gas.</p>
-    <p><b>Wet-bulb temperature.</b> A wet particle warms until evaporation uses all the heat that
-    arrives. It then holds that temperature, far below the air. Air at 140 °C keeps it at 40 °C
-    if the air is fresh, and at 49 °C with the humid mix that enters zone 1 of the default
-    case.</p>
-    <p><b>Condensation.</b> Air that has passed the lower layers is nearly saturated. Where it
-    meets a colder bed, water condenses and the bed gets wetter before it dries.</p>
-    <p class="see">Show <b>Solids → Temperature</b> over the bed. The cool region is still at the
-    wet-bulb temperature.</p>
+    <h3>Balances of a bed layer</h3>
+    <p>Let <math><mrow><msub><mi>m</mi><mi>i</mi></msub></mrow></math> be the dry mass of class <math><mrow><mi>i</mi></mrow></math> in a layer per area of belt (kg/m²), <math><mrow><msub><mi>q</mi><mi>i</mi></msub></mrow></math> the heat it receives from the air (W/m²) and
+    <math><mrow><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub></mrow></math> the water it evaporates (kg/(m²&nbsp;s)). Its water and energy balances are</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>m</mi><mi>i</mi></msub><mfrac><mrow><mi mathvariant="normal">d</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mo form="prefix">−</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub></mrow></math><span>(1)</span></div>
+    <div class="eq"><math display="block"><mrow><msub><mi>m</mi><mi>i</mi></msub><mo form="prefix" stretchy="false">(</mo><msub><mi>c</mi><mtext>s</mtext></msub><mo>+</mo><msub><mi>c</mi><mtext>l</mtext></msub><msub><mi>X</mi><mi>i</mi></msub><mo form="postfix" stretchy="false">)</mo><mfrac><mrow><mi mathvariant="normal">d</mi><msub><mi>T</mi><mi>i</mi></msub></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mi>q</mi><mi>i</mi></msub><mo>−</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub><mrow><mo>[</mo><mi>L</mi><mo>+</mo><mo form="prefix" stretchy="false">(</mo><msub><mi>c</mi><mtext>v</mtext></msub><mo>−</mo><msub><mi>c</mi><mtext>l</mtext></msub><mo form="postfix" stretchy="false">)</mo><msub><mi>T</mi><mi>i</mi></msub><mo>]</mo></mrow></mrow></math><span>(2)</span></div>
+    <p>with the latent heat at 0&nbsp;°C <math><mrow><mi>L</mi></mrow></math> = 2.5&nbsp;MJ/kg and the heat capacities of dry solids <math><mrow><msub><mi>c</mi><mtext>s</mtext></msub></mrow></math>&#8288;, water <math><mrow><msub><mi>c</mi><mtext>l</mtext></msub></mrow></math> = 4180 and vapour
+    <math><mrow><msub><mi>c</mi><mtext>v</mtext></msub></mrow></math> = 1860&nbsp;J/(kg&nbsp;K). The air passes the layer in a time that is negligible compared with drying. Its balances are
+    therefore steady. With the flux <math><mrow><mi>G</mi></mrow></math> of dry air (kg/(m²&nbsp;s)) and its enthalpy <math><mrow><mi>h</mi></mrow></math> (J per kg of dry air),</p>
+    <div class="eq"><math display="block"><mrow><mi>G</mi><mo form="prefix" stretchy="false">(</mo><msub><mi>Y</mi><mtext>out</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>in</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub></mrow></math><span>(3)</span></div>
+    <div class="eq"><math display="block"><mrow><mi>G</mi><mo form="prefix" stretchy="false">(</mo><msub><mi>h</mi><mtext>out</mtext></msub><mo>−</mo><msub><mi>h</mi><mtext>in</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mrow><mo>[</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub><mo form="prefix" stretchy="false">(</mo><mi>L</mi><mo>+</mo><msub><mi>c</mi><mtext>v</mtext></msub><msub><mi>T</mi><mi>i</mi></msub><mo form="postfix" stretchy="false">)</mo><mo>−</mo><msub><mi>q</mi><mi>i</mi></msub><mo>]</mo></mrow><mo>,</mo><mspace width="1.8em"></mspace><mi>h</mi><mo>=</mo><mo form="prefix" stretchy="false">(</mo><msub><mi>c</mi><mtext>a</mtext></msub><mo>+</mo><msub><mi>c</mi><mtext>v</mtext></msub><mi>Y</mi><mo form="postfix" stretchy="false">)</mo><msub><mi>T</mi><mtext>g</mtext></msub><mo>+</mo><mi>L</mi><mi>Y</mi></mrow></math><span>(4)</span></div>
+    <p>where <math><mrow><msub><mi>c</mi><mtext>a</mtext></msub></mrow></math> = 1005&nbsp;J/(kg&nbsp;K) is the heat capacity of dry air. The air leaving one layer enters the next one in the direction of flow.</p>
 
-    <h3>The drying front</h3>
-    <p>A bed has a very large surface, 116 m² per m² of belt in the default case. Air therefore
-    comes close to saturation after a short way through wet particles. Its remaining drying
-    power falls exponentially with the number of transfer units <i>N</i> it has passed:</p>
-    <math display="block"><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><mi>Y</mi><mo>=</mo><mrow><mo form="prefix" stretchy="false">(</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>in</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow><mspace width="0.15em"></mspace><msup><mi>e</mi><mrow><mo>−</mo><mi>N</mi></mrow></msup><mo>,</mo><mspace width="2em"></mspace><mi>N</mi><mo>=</mo><mfrac><mrow><mo>∑</mo><mi>K</mi><mi>f</mi></mrow><mrow><mi>G</mi></mrow></mfrac></mrow></math>
-    <p>where <i>G</i> is the flow of dry air per area. For air at 0.8 m/s entering zone 1, with
-    particles of one size in a wet bed:</p>
+    <h3>Heat and mass transfer</h3>
+    <p>Each class exchanges heat and vapour with the mean state of the air in the layer, <math><mrow><msub><mover><mrow><mi>T</mi></mrow><mo>¯</mo></mover><mtext>g</mtext></msub></mrow></math> and <math><mrow><mover><mrow><mi>Y</mi></mrow><mo>¯</mo></mover></mrow></math>&#8288;:</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>q</mi><mi>i</mi></msub><mo>=</mo><msub><mi>α</mi><mi>i</mi></msub><msub><mi>a</mi><mi>i</mi></msub><mo form="prefix" stretchy="false">(</mo><msub><mover><mrow><mi>T</mi></mrow><mo>¯</mo></mover><mtext>g</mtext></msub><mo>−</mo><msub><mi>T</mi><mi>i</mi></msub><mo form="postfix" stretchy="false">)</mo><mo>,</mo><mspace width="1.8em"></mspace><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub><mo>=</mo><msub><mi>K</mi><mi>i</mi></msub><msub><mi>f</mi><mi>i</mi></msub><mrow><mo>[</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mo form="prefix" stretchy="false">(</mo><msub><mi>T</mi><mi>i</mi></msub><mo form="postfix" stretchy="false">)</mo><mo>−</mo><mover><mrow><mi>Y</mi></mrow><mo>¯</mo></mover><mo>]</mo></mrow></mrow></math><span>(5)</span></div>
+    <div class="eq"><math display="block"><mrow><msub><mi>K</mi><mi>i</mi></msub><mo>=</mo><mfrac><mrow><mi>Sh</mi><mspace width="0.17em"></mspace><mi>ρ</mi><mi>D</mi></mrow><mrow><msub><mi>d</mi><mi>i</mi></msub></mrow></mfrac><mfrac><mrow><msub><mi>a</mi><mi>i</mi></msub></mrow><mrow><mn>1</mn><mo>+</mo><mi>Y</mi></mrow></mfrac><mfrac><mrow><mi>ln</mi><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><msub><mi>B</mi><mi>i</mi></msub><mo form="postfix" stretchy="false">)</mo></mrow><mrow><msub><mi>B</mi><mi>i</mi></msub></mrow></mfrac><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>B</mi><mi>i</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub><mo form="prefix" stretchy="false">(</mo><msub><mi>T</mi><mi>i</mi></msub><mo form="postfix" stretchy="false">)</mo><mo>−</mo><mi>Y</mi></mrow><mrow><mn>1</mn><mo>+</mo><mi>Y</mi></mrow></mfrac></mrow></math><span>(6)</span></div>
+    <p>Here <math><mrow><msub><mi>a</mi><mi>i</mi></msub></mrow></math> is the surface of the class per area of belt, <math><mrow><msub><mi>d</mi><mi>i</mi></msub></mrow></math> its diameter (m), <math><mrow><msub><mi>α</mi><mi>i</mi></msub><mo>=</mo><mi>Nu</mi><mspace width="0.17em"></mspace><mi>λ</mi><mo>/</mo><msub><mi>d</mi><mi>i</mi></msub></mrow></math> the heat transfer coefficient
+    (W/(m²&nbsp;K)), <math><mrow><mi>λ</mi></mrow></math> the conductivity of air (W/(m&nbsp;K)), <math><mrow><mi>ρ</mi><mi>D</mi></mrow></math> the density of the air times the diffusivity of vapour (kg/(m&nbsp;s)) and <math><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub></mrow></math> the
+    humidity of saturated air. <math><mrow><mi>Y</mi></mrow></math> in Eq. (6) is that of the air entering the layer. The logarithm accounts for the
+    outward flow of the vapour itself. The factor <math><mrow><msub><mi>f</mi><mi>i</mi></msub></mrow></math> is 1 for a wet surface and falls as the particle dries, Eq. (10).</p>
+    <p>Nu and Sh follow the correlation of Gnielinski for a packed bed of voidage <math><mrow><mi>ψ</mi></mrow></math>&#8288;:</p>
+    <div class="eq"><math display="block"><mrow><mi>Nu</mi><mo>=</mo><mrow><mo>[</mo><mn>1</mn><mo>+</mo><mn>1.5</mn><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo><mo>]</mo></mrow><mrow><mo>(</mo><mn>2</mn><mo>+</mo><msqrt><mrow><msubsup><mi>Nu</mi><mtext>lam</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>Nu</mi><mtext>turb</mtext><mn>2</mn></msubsup></mrow></msqrt><mo>)</mo></mrow></mrow></math><span>(7)</span></div>
+    <div class="eq"><math display="block"><mrow><msub><mi>Nu</mi><mtext>lam</mtext></msub><mo>=</mo><mn>0.664</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mi>ψ</mi><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><msup><mi>Pr</mi><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>Nu</mi><mtext>turb</mtext></msub><mo>=</mo><mfrac><mrow><mn>0.037</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mi>ψ</mi><mn>0.8</mn></msubsup><mi>Pr</mi></mrow><mrow><mn>1</mn><mo>+</mo><mn>2.443</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mi>ψ</mi><mrow><mo form="prefix">−</mo><mn>0.1</mn></mrow></msubsup><mo form="prefix" stretchy="false">(</mo><msup><mi>Pr</mi><mrow><mn>2</mn><mo>/</mo><mn>3</mn></mrow></msup><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="false">)</mo></mrow></mfrac></mrow></math><span>(8)</span></div>
+    <p>with <math><mrow><msub><mi>Re</mi><mi>ψ</mi></msub><mo>=</mo><mi>ρ</mi><mi>u</mi><mi>d</mi><mo>/</mo><mo form="prefix" stretchy="false">(</mo><mi>ψ</mi><mi>μ</mi><mo form="postfix" stretchy="false">)</mo></mrow></math>&#8288;, formed with the superficial velocity <math><mrow><mi>u</mi></mrow></math> (m/s), the density <math><mrow><mi>ρ</mi></mrow></math> (kg/m³) and the viscosity <math><mrow><mi>μ</mi></mrow></math> (Pa&nbsp;s) of the air, and
+    Pr = 0.7. For Sh, Sc = 0.6 replaces Pr. A particle of 4&nbsp;mm in air at 0.8&nbsp;m/s has Nu ≈ 24.</p>
+    <p>A wet particle approaches the <b>wet-bulb temperature</b>, at which evaporation consumes all the heat received and the
+    right-hand side of Eq. (2) vanishes. In air at 140&nbsp;°C it is 39&nbsp;°C for fresh air with <math><mrow><mi>Y</mi></mrow></math> = 0.008 and
+    49&nbsp;°C for the recirculated mixture entering zone 1, with <math><mrow><mi>Y</mi></mrow></math> = 0.043. Where nearly saturated air meets a colder part of the bed,
+    <math><mrow><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mi>i</mi></msub></mrow></math> is negative and water condenses.</p>
+
+    <h3>Drying front</h3>
+    <p>The surface of the bed is large, 116&nbsp;m² per m² of belt. If the solids are at one temperature, the driving force decreases
+    exponentially along the path of the air:</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>out</mtext></msub></mrow><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>in</mtext></msub></mrow></mfrac><mo>=</mo><msup><mi>e</mi><mrow><mo form="prefix">−</mo><mi>N</mi></mrow></msup><mo>,</mo><mspace width="1.8em"></mspace><mi>N</mi><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>G</mi></mrow></mfrac><munder><mo>∑</mo><mi>i</mi></munder><msub><mi>K</mi><mi>i</mi></msub><msub><mi>f</mi><mi>i</mi></msub></mrow></math><span>(9)</span></div>
+    <p><math><mrow><mi>N</mi></mrow></math> is the number of transfer units of the bed passed. After <math><mrow><mi>N</mi></mrow></math> = 3 the air has used 95&nbsp;% of its drying capacity. For
+    air entering zone 1 at 0.8&nbsp;m/s and a wet bed of uniform particles, the depth required and the pressure drop of the whole bed are:</p>
     <table>
-      <thead><tr><th scope="col">Diameter</th><th scope="col">Depth that uses 95 % of the drying power</th><th scope="col">Pressure drop of a 116 mm bed</th></tr></thead>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Depth for 95&nbsp;% of the drying capacity</th><th scope="col">Pressure drop of a bed of 116&nbsp;mm</th></tr></thead>
       <tbody>
-        <tr><td>1 mm</td><td>1 mm</td><td>2800 Pa</td></tr>
-        <tr><td>2 mm</td><td>3 mm</td><td>960 Pa</td></tr>
-        <tr><td>4 mm</td><td>10 mm</td><td>370 Pa</td></tr>
-        <tr><td>8 mm</td><td>30 mm</td><td>160 Pa</td></tr>
+    <tr><td>1&nbsp;mm</td><td>1&nbsp;mm</td><td>2800&nbsp;Pa</td></tr>
+    <tr><td>2&nbsp;mm</td><td>4&nbsp;mm</td><td>960&nbsp;Pa</td></tr>
+    <tr><td>4&nbsp;mm</td><td>11&nbsp;mm</td><td>370&nbsp;Pa</td></tr>
+    <tr><td>8&nbsp;mm</td><td>31&nbsp;mm</td><td>160&nbsp;Pa</td></tr>
       </tbody>
     </table>
-    <p>Drying happens in this thin band. The band moves through the bed in the direction of the
-    air and leaves dry, hot particles behind it. Reversing the air between zones lets the dry
-    side change:</p>
+    <p>Evaporation is therefore concentrated in a front that is thinner than the bed and moves through it in the direction of the
+    air. Behind the front the particles are dry and hot. Ahead of it they are wet and near the wet-bulb temperature. Reversing the
+    air between zones moves the wet side to the other face of the bed.</p>
     <figure>
       <svg viewBox="0 0 420 232" role="img" aria-label="Water loading along the belt in the default case. The bottom layer dries within 2 m of zone 1. The top layer stays wet through zone 1 and dries within 2 m of zone 2. The mean falls steadily to 0.012">
         <path class="grid" d="M46,196.0H404"/><text x="40" y="200.0" text-anchor="end">0</text>
@@ -272,47 +282,35 @@
         <text x="105.7" y="36" text-anchor="middle">Zone 1 ↑</text><text x="225" y="36" text-anchor="middle">Zone 2 ↓</text><text x="344" y="36" text-anchor="middle">Zone 3 ↑</text>
         <text class="axisTitle" x="225" y="228" text-anchor="middle">Position along the belt (m)</text>
       </svg>
-      <figcaption>The default case, calculated with this model: bottom layer (orange), top layer (blue) and the mean of all ten layers (dashed). The top layer first gains water, up to 1.06, because humid air condenses on the cold bed. It dries once zone 2 blows down onto it. The middle of the bed dries last.</figcaption>
+      <figcaption>Water loading in the default case, calculated with this model: bottom layer (orange), top layer (blue) and mean of the ten layers (dashed). In zone 1 vapour condenses on the cold top layer, whose loading rises to 1.06 kg/kg. It dries when the air is reversed in zone 2.</figcaption>
     </figure>
-    <p>While the front is inside the bed, the exhaust leaves saturated. In the default case this
-    lasts for nearly all of the first 9 m. There the air limits drying, so more or hotter air speeds it up
-    and a finer product would not.</p>
-    <p class="see">Move the slider and watch <b>Over the bed height</b> under <b>Profiles</b>.
-    Compare with <b>Two belts with a transfer</b>, which mixes the bed halfway.</p>
+    <p>While the front is inside the bed the exhaust is nearly saturated, and drying is limited by the capacity of the air. In the default
+    case this holds for almost all of zones 1 and 2. More air or hotter air then increases the drying rate, and smaller
+    particles do not.</p>
+    <p class="see">The field <b>Solids → Temperature</b> shows the front as the boundary between cool and hot solids.</p>
 
-    <h3>The drying curve</h3>
-    <p>Above the <b>critical loading</b> <math><mrow><msub><mi>X</mi><mtext>cr</mtext></msub></mrow></math> the surface stays wet and <i>f</i> = 1. This is
-    the constant-rate period. Below it the solids hold the water back and the rate falls to
-    zero at the <b>equilibrium loading</b> <math><mrow><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></math>, the water the solids keep:</p>
-    <math display="block"><mrow><mi>f</mi><mo>=</mo><msup><mrow><mrow><mo>(</mo><mfrac><mrow><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow><mrow><msub><mi>X</mi><mtext>cr</mtext></msub><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></mfrac><mo>)</mo></mrow></mrow><mrow><mi>n</mi></mrow></msup><mspace width="2em"></mspace><mtext>for</mtext><mspace width="0.15em"></mspace><mspace width="0.15em"></mspace><mi>X</mi><mo>&lt;</mo><msub><mi>X</mi><mtext>cr</mtext></msub></mrow></math>
-    <p>With the exponent <i>n</i> = 1 the rate falls in a straight line. A larger <i>n</i> makes the
-    last water slower to remove. As evaporation fades, the particle warms towards the air
-    temperature. Heat-sensitive products are at risk here, not in the constant-rate period.</p>
-    <p>All three values belong to the product. The defaults, 0.5 and 0.01 kg/kg with
-    <i>n</i> = 1, are illustrative. Fit them to a drying test. The equilibrium loading is one
-    constant for all air states, so use the value for the air in the last zone.</p>
-    <p class="see">Set them under <b>Solids</b>, then watch <b>Water loading by size class</b>
-    level off at the equilibrium loading.</p>
-
-    <h3>Particle size</h3>
-    <p>Fines dry first, for two reasons. They have more surface per mass and a higher transfer
-    coefficient, so doubling the diameter takes about three times as long in the same air.
-    Water also has further to go inside a large particle. If you enter a
-    <b>Moisture diffusivity</b> <i>D</i>, the rate cannot exceed</p>
-    <math display="block"><mrow><mo>−</mo><mfrac><mrow><mi>d</mi><mi>X</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mspace width="0.15em"></mspace><mo>≤</mo><mfrac><mrow><mn>60</mn><mi>D</mi></mrow><mrow><msup><mi>d</mi><mrow><mn>2</mn></mrow></msup></mrow></mfrac><mrow><mo form="prefix" stretchy="false">(</mo><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></mrow></math>
-    <p>so doubling the diameter then takes four times as long. For
-    <i>D</i> = 3 × 10<sup>−10</sup> m²/s:</p>
+    <h3>Drying kinetics</h3>
+    <p>Above the <b>critical loading</b> <math><mrow><msub><mi>X</mi><mtext>cr</mtext></msub></mrow></math> the surface remains wet and <math><mrow><mi>f</mi></mrow></math> = 1. Below it the rate decreases to zero at the
+    <b>equilibrium loading</b> <math><mrow><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></math>&#8288;:</p>
+    <div class="eq"><math display="block"><mrow><mi>f</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow><mrow><msub><mi>X</mi><mtext>cr</mtext></msub><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></mfrac><mo>)</mo></mrow><mi>n</mi></msup><mspace width="1.8em"></mspace><mo form="prefix" stretchy="false">(</mo><mi>X</mi><mo>&lt;</mo><msub><mi>X</mi><mtext>cr</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(10)</span></div>
+    <p>As evaporation slows, the particle warms towards the air temperature. This is the period in which heat-sensitive
+    products can be damaged.</p>
+    <p>Transport inside the particle is optional. With a diffusivity <math><mrow><msub><mi>D</mi><mtext>s</mtext></msub></mrow></math> (m²/s) of water in the solids, the evaporation rate is
+    limited to the linear driving force approximation for a sphere (Glueckauf):</p>
+    <div class="eq"><math display="block"><mrow><mo form="prefix">−</mo><mfrac><mrow><mi mathvariant="normal">d</mi><mi>X</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>≤</mo><mfrac><mrow><mn>60</mn><msub><mi>D</mi><mtext>s</mtext></msub></mrow><mrow><msup><mi>d</mi><mn>2</mn></msup></mrow></mfrac><mo form="prefix" stretchy="false">(</mo><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(11)</span></div>
+    <p>The transfer from a wet surface becomes about three times slower when the diameter is doubled, because the
+    particle has less surface per mass and a lower transfer coefficient. Diffusion becomes four times slower. The table compares both for the inlet
+    air of zone 1 and <math><mrow><msub><mi>D</mi><mtext>s</mtext></msub></mrow></math> = 3 × 10<sup>−10</sup> m²/s:</p>
     <table>
-      <thead><tr><th scope="col">Diameter</th><th scope="col">Wet surface, from 1 to 0.5 kg/kg in the inlet air of zone 1</th><th scope="col">Diffusion, time constant</th></tr></thead>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Drying of a wet surface from 1 to 0.5&nbsp;kg/kg</th><th scope="col">Time constant of diffusion, <math><mrow><msup><mi>d</mi><mn>2</mn></msup><mo>/</mo><mo form="prefix" stretchy="false">(</mo><mn>60</mn><msub><mi>D</mi><mtext>s</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></math></th></tr></thead>
       <tbody>
-        <tr><td>1 mm</td><td>5 s</td><td>0.9 min</td></tr>
-        <tr><td>2 mm</td><td>16 s</td><td>3.7 min</td></tr>
-        <tr><td>4 mm</td><td>48 s</td><td>15 min</td></tr>
-        <tr><td>8 mm</td><td>2.3 min</td><td>59 min</td></tr>
+    <tr><td>1&nbsp;mm</td><td>6&nbsp;s</td><td>0.9&nbsp;min</td></tr>
+    <tr><td>2&nbsp;mm</td><td>18&nbsp;s</td><td>3.7&nbsp;min</td></tr>
+    <tr><td>4&nbsp;mm</td><td>53&nbsp;s</td><td>15&nbsp;min</td></tr>
+    <tr><td>8&nbsp;mm</td><td>2.5&nbsp;min</td><td>59&nbsp;min</td></tr>
       </tbody>
     </table>
-    <p>Set against 80 minutes on the belt, coarse particles can leave wet while the fines have
-    long been dry and hot:</p>
+    <p>In a wide size distribution the coarse particles can therefore leave the dryer wet while the fines are long dry and hot:</p>
     <figure>
       <svg viewBox="0 0 420 232" role="img" aria-label="Water loading by size class along the belt. Particles of 0.7 mm reach the equilibrium loading early in zone 2. Particles of 24 mm still hold 0.93 at the end. The mean ends at 0.18">
         <path class="grid" d="M46,196.0H404"/><text x="40" y="200.0" text-anchor="end">0</text>
@@ -333,116 +331,100 @@
         <text x="100" y="172" text-anchor="end">0.7 mm</text><text x="398" y="78" text-anchor="end">24 mm</text><text x="300" y="150">Mean</text>
         <text class="axisTitle" x="225" y="228" text-anchor="middle">Position along the belt (m)</text>
       </svg>
-      <figcaption>The design <b>Wide size distribution, slow coarse particles</b>, averaged over the bed height: smallest class (blue), largest class (orange) and the mean (dashed). The product averages 0.18 kg/kg, and 38 % of its mass is above the target of 0.1.</figcaption>
+      <figcaption>Water loading by size class, averaged over the bed height, in the design <b>Wide size distribution, slow coarse particles</b>: smallest class (blue), largest class (orange) and mean (dashed). The product has a mean of 0.18 kg/kg, and 38 % of its mass is above the target of 0.1 kg/kg.</figcaption>
     </figure>
-    <p>The mean loading hides this. Look at <b>Mass above target</b> as well. Even in the default
-    case, which ends at 0.012 kg/kg on average, the wettest particles leave at 0.30.</p>
-    <p class="see">Compare the size classes under <b>Profiles</b>, or pick one class as the
-    quantity shown over the bed.</p>
+    <p>The mean loading does not show this. <b>Mass above target</b> gives the share of the product above the specified loading. In the default case the
+    product has a mean of 0.012&nbsp;kg/kg, and its wettest particles leave at 0.30&nbsp;kg/kg.</p>
+    <p>The critical loading, the exponent <math><mrow><mi>n</mi></mrow></math>&#8288;, the equilibrium loading and the diffusivity are properties of the product. The defaults (0.5&nbsp;kg/kg,
+    1, 0.01&nbsp;kg/kg and no diffusion limit) are illustrative and have to be replaced by values from a drying test. <math><mrow><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></math> is one constant for all air states.
+    Its value should be that for the air of the last zone.</p>
 
-    <h3>Air through the bed</h3>
-    <p>The space below the belt and the hood above it are each at one pressure, so every position
-    in a zone sees the same pressure difference. It drives the air through the bed (Ergun) and
-    through the belt:</p>
-    <math display="block"><mrow><mi>Δ</mi><mi>p</mi><mo>=</mo><mi>h</mi><mrow><mo>(</mo><mfrac><mrow><mn>150</mn><mi>μ</mi><msup><mrow><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow></mrow><mrow><mn>2</mn></mrow></msup></mrow><mrow><msup><mi>ψ</mi><mrow><mn>3</mn></mrow></msup><msubsup><mi>d</mi><mn>32</mn><mn>2</mn></msubsup></mrow></mfrac><mi>u</mi><mo>+</mo><mfrac><mrow><mn>1.75</mn><mi>ρ</mi><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow></mrow><mrow><msup><mi>ψ</mi><mrow><mn>3</mn></mrow></msup><msub><mi>d</mi><mn>32</mn></msub></mrow></mfrac><msup><mi>u</mi><mrow><mn>2</mn></mrow></msup><mo>)</mo></mrow><mo>+</mo><mi>ζ</mi><mfrac><mrow><mi>ρ</mi><msup><mi>u</mi><mrow><mn>2</mn></mrow></msup></mrow><mrow><mn>2</mn></mrow></mfrac></mrow></math>
-    <p>Here <i>h</i> is the bed height, <i>u</i> the air velocity ahead of the bed and
-    <math><mrow><msub><mi>d</mi><mn>32</mn></msub></mrow></math> the Sauter diameter, the size with the same volume per surface as the
-    mixture. The belt loss <i>ζ</i> counts velocity heads.</p>
-    <p>Air favours the places that resist least. Cold air is denser and less viscous, so the cold
-    wet feed end passes more of it: 0.92 m/s at the start of zone 1 and 0.78 m/s at its end. A
-    higher belt loss evens this out and costs fan power.</p>
-    <p><b>Lifting.</b> Air blown upwards lifts the bed when its pressure drop exceeds the weight
-    of the bed, 1600 Pa for the wet feed here. The 1 mm particles in the table above would
-    lift. The model warns of this and does not describe it.</p>
-    <p><b>Shrinkage.</b> Particles that shrink let the bed settle. With 60 % volume loss the bed
-    ends at 47 mm instead of 116 mm, and the pressure drop of zone 3 falls by a third.</p>
-    <p class="see">Show <b>Air → Pressure above outlet</b> over the bed. <b>Zone results</b> lists the pressure
-    drop of each zone. Try <b>Shrinking product</b>.</p>
+    <h3>Air flow through the bed</h3>
+    <p>The spaces below and above the bed each have a uniform pressure, so the pressure difference <math><mrow><mi>Δ</mi><mi>p</mi></mrow></math> (Pa) is the same at all positions of
+    a zone. It is the sum of the losses in the bed (Ergun) and in the belt:</p>
+    <div class="eq"><math display="block"><mrow><mi>Δ</mi><mi>p</mi><mo>=</mo><mi>H</mi><mrow><mo>[</mo><mfrac><mrow><mn>150</mn><mi>μ</mi><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><msup><mo form="postfix" stretchy="false">)</mo><mn>2</mn></msup></mrow><mrow><msup><mi>ψ</mi><mn>3</mn></msup><msubsup><mi>d</mi><mn>32</mn><mn>2</mn></msubsup></mrow></mfrac><mi>u</mi><mo>+</mo><mfrac><mrow><mn>1.75</mn><mi>ρ</mi><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ψ</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><msup><mi>ψ</mi><mn>3</mn></msup><msub><mi>d</mi><mn>32</mn></msub></mrow></mfrac><msup><mi>u</mi><mn>2</mn></msup><mo>]</mo></mrow><mo>+</mo><mi>ζ</mi><mfrac><mrow><mi>ρ</mi><msup><mi>u</mi><mn>2</mn></msup></mrow><mrow><mn>2</mn></mrow></mfrac></mrow></math><span>(12)</span></div>
+    <p>where <math><mrow><mi>H</mi></mrow></math> is the bed height (m), <math><mrow><msub><mi>d</mi><mn>32</mn></msub></mrow></math> the Sauter diameter of the size distribution (m) and <math><mrow><mi>ζ</mi></mrow></math> the loss coefficient of the
+    belt. The bed term is evaluated layer by layer with the local state of the air. The mean velocity of a zone is an input. The local velocity follows from Eq. (12): colder air is denser and less viscous,
+    so the cold feed end of zone 1 receives 0.92&nbsp;m/s and its end 0.78&nbsp;m/s. A higher belt loss makes
+    the distribution more even and increases the fan power.</p>
+    <p>Upward air lifts the bed when the pressure drop of the bed exceeds its weight per area, 1600&nbsp;Pa for the wet feed. The model then gives a
+    warning. In the table above, the bed of 1&nbsp;mm particles would be lifted.</p>
+    <p>Shrinking particles reduce the bed height at constant voidage. With a volume loss of 60&nbsp;% the bed ends at 47&nbsp;mm instead
+    of 116&nbsp;mm, and the pressure difference of zone 3 falls by one third.</p>
+    <p class="see">The field <b>Air → Pressure above outlet</b> shows the pressure in the bed. <b>Zone results</b> lists the pressure
+    drop of each zone.</p>
 
-    <h3>Recirculation and cascades</h3>
-    <p>Vented air takes its heat with it. A zone can instead take a share <i>r</i> of its inlet air
-    back from its own exhaust, or draw on the exhaust of another zone. The price is humidity.
-    With evaporation <i>E</i> and dry air flow <math><mrow><mover><mi>M</mi><mo>˙</mo></mover></mrow></math>, a zone on its own settles at</p>
-    <math display="block"><mrow><msub><mi>Y</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>Y</mi><mtext>fresh</mtext></msub><mo>+</mo><mfrac><mrow><mi>r</mi></mrow><mrow><mn>1</mn><mo>−</mo><mi>r</mi></mrow></mfrac><mspace width="0.15em"></mspace><mfrac><mrow><mi>E</mi></mrow><mrow><mover><mi>M</mi><mo>˙</mo></mover></mrow></mfrac></mrow></math>
-    <p>Zone 1 of the default case takes back half its exhaust. Its inlet air holds
-    0.043 kg/kg instead of 0.008, which leaves less room for water and raises the wet-bulb
-    temperature. The designs compare as follows:</p>
+    <h3>Air circuits and heat demand</h3>
+    <p>Part of the inlet air of a zone can come from its own exhaust or from that of other zones. The rest is fresh air. This saves
+    heat and raises the humidity. For a zone that returns the share <math><mrow><mi>r</mi></mrow></math> of its inlet air from its own exhaust, the water balance gives</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>Y</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>Y</mi><mtext>amb</mtext></msub><mo>+</mo><mfrac><mrow><mi>r</mi></mrow><mrow><mn>1</mn><mo>−</mo><mi>r</mi></mrow></mfrac><mfrac><mrow><mi>E</mi></mrow><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub></mrow></mfrac></mrow></math><span>(13)</span></div>
+    <p>with the evaporation <math><mrow><mi>E</mi></mrow></math> and the flow of dry air <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub></mrow></math> through the zone (kg/s) and the humidity <math><mrow><msub><mi>Y</mi><mtext>amb</mtext></msub></mrow></math> of fresh air. Zone 1 of the default
+    case, with <math><mrow><mi>r</mi></mrow></math> = 0.5, has <math><mrow><msub><mi>Y</mi><mtext>in</mtext></msub></mrow></math> = 0.043 instead of 0.008. A higher humidity reduces the driving force and raises the wet-bulb temperature.</p>
+    <p>The heater raises the mixture to the set temperature. Its duty is <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub></mrow></math> times the increase in enthalpy. Across the
+    bed the air cools by about</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><mi>E</mi><mi>L</mi></mrow><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub><msub><mi>c</mi><mtext>a</mtext></msub></mrow></mfrac></mrow></math><span>(14)</span></div>
+    <p>Zone 1 evaporates 637&nbsp;kg/h into 18,400&nbsp;kg/h of dry air. The estimate is 86&nbsp;K. The simulated value is 93&nbsp;K, from 140 to
+    47&nbsp;°C, because the air also heats the bed.</p>
+    <p>The heat demand per kg of water evaporated exceeds the latent heat by the heat that leaves with vented air and product. The
+    example designs compare as follows:</p>
     <table>
       <thead><tr><th scope="col">Design</th><th scope="col">Fresh air</th><th scope="col">Heat per kg water</th><th scope="col">Product loading</th></tr></thead>
       <tbody>
-        <tr><td>No recirculation</td><td>56,400 kg/h</td><td>3800 kJ</td><td>0.010</td></tr>
-        <tr><td>Three zones, half recirculated</td><td>25,400 kg/h</td><td>3160 kJ</td><td>0.012</td></tr>
-        <tr><td>Counter-current cascade</td><td>28,200 kg/h</td><td>3140 kJ</td><td>0.010</td></tr>
-        <tr><td>Cooler with heat recovery</td><td>27,700 kg/h</td><td>3070 kJ</td><td>0.011</td></tr>
+    <tr><td>No recirculation</td><td>56,400&nbsp;kg/h</td><td>3800&nbsp;kJ</td><td>0.010&nbsp;kg/kg</td></tr>
+    <tr><td>Default, 50 to 60&nbsp;% recirculated</td><td>25,400&nbsp;kg/h</td><td>3160&nbsp;kJ</td><td>0.012&nbsp;kg/kg</td></tr>
+    <tr><td>Counter-current air cascade</td><td>28,200&nbsp;kg/h</td><td>3140&nbsp;kJ</td><td>0.010&nbsp;kg/kg</td></tr>
+    <tr><td>Cooling zone with heat recovery</td><td>27,700&nbsp;kg/h</td><td>3070&nbsp;kJ</td><td>0.011&nbsp;kg/kg</td></tr>
       </tbody>
     </table>
-    <p>A cascade leads fresh air to the last zone first, where the product is driest and needs
-    dry air most. The same air then goes on to the wetter zones.</p>
-    <p class="see">The <b>Flowchart</b> shows where each zone gets its air. Set <b>Own exhaust share</b> and
-    the links to other zones under <b>Zones</b>.</p>
-
-    <h3>Heat balance</h3>
-    <p>A quick check on any zone: evaporation cools the air by roughly</p>
-    <math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><mi>E</mi><mspace width="0.15em"></mspace><mi>L</mi></mrow><mrow><mover><mi>M</mi><mo>˙</mo></mover><mspace width="0.15em"></mspace><msub><mi>c</mi><mi>p</mi></msub></mrow></mfrac></mrow></math>
-    <p>Zone 1 of the default case evaporates 637 kg/h into 18,400 kg/h of dry air. With the latent
-    heat <i>L</i> = 2.5 MJ/kg the estimate is 86 °C. The simulation gives 93 °C, from 140 °C to
-    47 °C, because the air also warms the bed.</p>
-    <p>The heater lifts the mix of fresh and returned air to the set temperature. Its duty divided
-    by the water evaporated is the <b>heat per kg water</b>. It can hardly fall below the latent
-    heat unless heat is recovered from the exhaust. What comes on top leaves with the vented air
-    and the hot product.</p>
-    <p class="see"><b>Energy and cost</b> splits the heat into recoverable and lost parts.
-    Prices and recovery assumptions are under <b>Costs</b>.</p>
+    <p>In a counter-current cascade fresh air enters the last zone, where the product is driest, and its exhaust is led to the
+    zones before it.</p>
+    <p class="see">The air connections are set under <b>Zones</b> and drawn in the <b>Flowchart</b>.</p>
 
     <h3>Sensitivities</h3>
-    <p>A sensitivity tells how much a result <i>y</i> changes when an input <i>p</i> rises by 1 %.
-    As a relative change, in %/%, it is</p>
-    <math display="block"><mrow><mi>S</mi><mo>=</mo><mfrac><mrow><mo>∂</mo><mi>y</mi></mrow><mrow><mo>∂</mo><mi>p</mi></mrow></mfrac><mspace width="0.15em"></mspace><mfrac><mrow><mi>p</mi></mrow><mrow><mi>y</mi></mrow></mfrac></mrow></math>
-    <p>The air temperature of zone 1 has −2.0 %/% on the product loading of the default case.
-    Raising it by 1 %, or 1.4 °C, lowers the loading by about 2 %. One backward pass through
-    the solved dryer (an adjoint) yields the slopes for all inputs at once. It also yields the
-    <b>heat influence map</b>, which shows where in the bed extra heat would act most.</p>
-    <p>These are slopes at the current settings. They hold for small changes only.</p>
-    <p class="see">Set <b>Solver → Solve for</b> to <b>Steady state + sensitivities</b>, run,
-    and open <b>Sensitivity</b>.</p>
+    <p>The sensitivity of a result <math><mrow><mi>R</mi></mrow></math> to an input <math><mrow><mi>q</mi></mrow></math> is the relative change of <math><mrow><mi>R</mi></mrow></math> per relative change of <math><mrow><mi>q</mi></mrow></math>&#8288;, in %/%:</p>
+    <div class="eq"><math display="block"><mrow><mi>S</mi><mo>=</mo><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mi>R</mi></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>q</mi></mrow></mfrac><mfrac><mrow><mi>q</mi></mrow><mrow><mi>R</mi></mrow></mfrac></mrow></math><span>(15)</span></div>
+    <p>In the default case the product loading has a sensitivity of −2.0&nbsp;%/% to the air temperature of zone 1. A rise of 1&nbsp;%,
+    that is 1.4&nbsp;°C, lowers the loading by about 2&nbsp;%. The slopes are valid for small changes about the current state.</p>
+    <p>All slopes of one result follow from a single backward calculation through the solved dryer (adjoint method). It also gives the
+    <b>heat influence map</b>, the change of the result for additional heat at each position in the bed.</p>
+    <p class="see">They are calculated if <b>Solver → Solve for</b> is set to <b>Steady state + sensitivities</b>.</p>
 
-    <h3>Numerical solution</h3>
-    <p>Air crosses the bed in a fraction of a second, while the solids take minutes to change. The
-    air is therefore always in balance with the bed it is passing. The solver:</p>
+    <h3>Numerical method</h3>
+    <p>Solids carry information along the belt only and air through the bed only. The layers of a zone are therefore integrated one
+    after another, in the order in which the air meets them. Eqs. (1) and (2) of each layer are solved by implicit backward differentiation formulas
+    with automatic step control. Within a layer, the mean air state of Eq. (5) is that of the exponential profile of Eq. (9), so
+    the water leaving the solids equals that entering the air.</p>
+    <p>The inlet humidities and the distribution of the air along each zone are not known in advance. The solver iterates:</p>
     <ol>
-      <li>follows the layers one at a time through a zone, in the order the air meets them, with
-      an implicit method that adapts its step,</li>
-      <li>works out how the air spreads along the zone from the resistance of the bed,</li>
-      <li>works out the inlet humidity of every zone from the evaporation and the air links,</li>
-      <li>repeats this until humidity and air flow no longer change.</li>
+      <li>integrate the zones in belt order,</li>
+      <li>calculate the distribution of the air from Eq. (12) and the state of the bed,</li>
+      <li>calculate the inlet humidities of all connected zones from the evaporation and the air connections, and</li>
+      <li>repeat until humidities and air distribution are constant within the tolerance.</li>
     </ol>
-    <p>Exhaust led to a later zone needs no repetition, because that zone is solved afterwards
-    anyway. Exhaust led back to an earlier zone ties the zones in between together. The default
-    case takes 12 passes through a zone, the cascade 24.</p>
-    <p class="see"><b>Balance checks</b> show that no water or heat was lost in the arithmetic.
-    They do not show that the grid is fine enough. Repeat a run with more <b>Layers
-    over the bed height</b>, <b>Stations along the belt</b> or <b>Size classes</b> and see whether the results still change.</p>
+    <p>Zones are iterated together only where exhaust is returned to an earlier zone. The default case integrates
+    a zone 12 times in total and the cascade 24 times. The sensitivities use the implicit Euler method on a fixed grid of positions, which differs slightly
+    from the adaptive solution.</p>
+    <p class="see"><b>Balance checks</b> confirm conservation, not accuracy. To judge accuracy, repeat a run with more <b>Layers over
+    the bed height</b>, <b>Stations along the belt</b> and <b>Size classes</b>.</p>
 
-    <h3>Assumptions and limits</h3>
-    <p>The model has not been compared with experiments, and the default kinetic constants are
-    not measured. Use the results to compare settings and learn trends. Do not size equipment
-    from them.</p>
+    <h3>Limits of validity</h3>
+    <p>The model has not been compared with experiments, and the default kinetic constants are not measured. The model is suited to
+    comparing settings, not to sizing equipment.</p>
     <table class="limits">
-      <thead><tr><th scope="col">The model assumes</th><th scope="col">What that means</th></tr></thead>
+      <thead><tr><th scope="col">Assumption</th><th scope="col">Consequence</th></tr></thead>
       <tbody>
-        <tr><td>Steady state</td><td>No start-up, feed changes or belt stops.</td></tr>
-        <tr><td>Air passes evenly through an intact bed</td><td>No cracks, channels or bypass at the belt edges. Real beds that shrink often pull away from the edges.</td></tr>
-        <tr><td>Sizes evenly mixed in the bed</td><td>No segregation on feeding, so no layer of fines that blocks the air.</td></tr>
-        <tr><td>One drying curve for all sizes</td><td>The critical loading often depends on size and drying rate.</td></tr>
-        <tr><td>One equilibrium loading</td><td>No sorption isotherm. Products dried close to equilibrium need the value for the last zone.</td></tr>
-        <tr><td>One temperature and water loading per particle</td><td>No gradients, crust or cracking inside a particle. Surface temperature cannot be judged.</td></tr>
-        <tr><td>Fully mixed exhaust in each zone</td><td>Ducting that separates the humid from the dry end of a zone is not described.</td></tr>
-        <tr><td>No fog</td><td>Air just above a cold bed can exceed saturation by a few percent. Above 105 % a warning appears.</td></tr>
-        <tr><td>No casing losses or leakage</td><td>Real dryers need more heat.</td></tr>
+    <tr><td>Steady state</td><td>Start-up, feed changes and belt stops cannot be calculated.</td></tr>
+    <tr><td>Even, intact bed</td><td>Cracks, channels and gaps at the belt edges are absent. Where they occur, drying is overestimated.</td></tr>
+    <tr><td>Sizes evenly mixed in the bed</td><td>Segregation on feeding, such as a layer of fines, is not represented.</td></tr>
+    <tr><td>One drying curve for all sizes</td><td>In reality the critical loading depends on particle size and drying rate.</td></tr>
+    <tr><td>One equilibrium loading</td><td>There is no sorption isotherm.</td></tr>
+    <tr><td>Uniform temperature and loading in a particle</td><td>Internal gradients, crusts and cracks are not calculated. The core of large particles can lag behind the temperature shown.</td></tr>
+    <tr><td>Mixed exhaust in each zone</td><td>The humid and the dry end of a zone cannot be ducted separately.</td></tr>
+    <tr><td>No fog</td><td>Air above a cold bed can exceed saturation by a few percent. A warning appears above 105&nbsp;% relative humidity.</td></tr>
+    <tr><td>No heat losses and no leakage</td><td>A real dryer needs more heat.</td></tr>
       </tbody>
     </table>
-    <p>The full equations and their sources are in <code>docs/beltdryer-theory.md</code> of the
-    project.</p>
+    <p>The derivations and sources are in the theory guide, <code>docs/beltdryer-theory.md</code>.</p>
   </article>
   </div>
 </dialog>

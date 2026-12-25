@@ -18,7 +18,7 @@ svg .axisTitle { font: 500 11.5px -apple-system, BlinkMacSystemFont, sans-serif 
   header { gap: 5px; padding: 12px 2% }
   header button { font-size: 12px; padding: 7px 5px }
   h1 { font-size: 17px }
-  main { margin-top: 12px; display: block }
+  main { margin-top: 12px; display: flex; flex-direction: column; align-items: stretch }
   section { min-height: auto; margin-bottom: 12px }
   #results { min-height: 610px }
 }

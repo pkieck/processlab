@@ -74,13 +74,10 @@ dry solids mass of the bed and $A$ its total particle surface.
 ### 1.4 Status of the sources
 
 The population balance and the drying model follow the structure of Heinrich et al. (2002) and
-Heinrich and Mörl (1999). The equations were written without these papers at hand, so statements
-about their content have not been checked against the originals. The spray deposition follows
-Grünewald et al. (2007), whose text was compared with section 4. That paper gives the form of
-the impingement efficiency but not its constants. The constants used here are attributed to
-Löffler (1988), were selected for demonstration and have not been checked against the book. The
-outlet equation of Jones and Davidson (1965) was checked against the abstract only. The
-constants should be treated as a first version until they have been compared with the originals.
+Heinrich and Mörl (1999). The spray deposition follows Grünewald et al. (2007). That paper gives
+the form of the impingement efficiency but not its constants, which are attributed to Löffler
+(1988). The [references](#12-references) state what has not been checked. The constants should be
+treated as a first version until they have been compared with the originals.
 
 ## 2. Population balance
 
@@ -590,11 +587,23 @@ equation (4.6):
 | 50 to below 90 | 0.506 | 1.84 |
 | 90 and above | 0.25 | 2.0 |
 
-These constants were selected for demonstration and must be checked against Löffler (1988)
-before results that depend on them are used. The table is applied as it stands, without
-interpolation, so $\eta$ jumps at the limits of the ranges. At $St = 1$, for example, it rises
-from 0.23 to 0.47 at $Re_\mathrm{p} = 50$. With the default drops $\eta$ is above 0.99, and the
-constants hardly matter.
+The five pairs and the range limits appear in Table 4.1 of the dissertation of Z. Li
+(Karlsruhe Institute of Technology, 2013), which attributes them to Löffler (1988). For
+$Re_\mathrm{p} \ge 50$ the assignment of the two numbers to $a_\eta$ and $b_\eta$ is
+confirmed there. For $Re_\mathrm{p} < 50$ Li's table, read literally, has them the other way
+round, while the pair for $Re_\mathrm{p} < 1$ as used here agrees with values quoted from
+Schuch and Löffler (1978). Löffler's book was not consulted, so the assignment below
+$Re_\mathrm{p} = 50$ stays open. At $St = 1$ the two readings give $\eta$ = 0.16 against 0.37
+below $Re_\mathrm{p} = 1$.
+
+A table applied range by range would make $\eta$ jump at the limits of the ranges: at
+$St = 1$ from 0.23 to 0.47 at $Re_\mathrm{p} = 50$. The model therefore assigns the constants
+of a range to its geometric middle, $Re_\mathrm{p} = \sqrt{30}$, $\sqrt{1500}$ and
+$\sqrt{4500}$ for the three closed ranges, and to the limits 1 and 90 of the two open ranges.
+Between these points $a_\eta$ and $b_\eta$ are interpolated linearly in
+$\ln Re_\mathrm{p}$, and below 1 and above 90 they are constant. The efficiency is then
+continuous in $Re_\mathrm{p}$. With the default drops $\eta$ is above 0.99, and the constants
+hardly matter.
 
 Every drop that hits a particle sticks. Grünewald et al. multiply $\eta$ by an adhesion
 probability that depends on the impact velocity, after Mundo et al. (1995). The model does not
@@ -977,8 +986,8 @@ $$
 \tag{6.1}
 $$
 
-This is the equation of Jones and Davidson (1965). According to their abstract the coefficient
-is about 0.5 for orifice plates and approaches one for long shaped nozzles. The default is 0.5
+This is the equation of Jones and Davidson (1965). Their coefficient is about 0.5
+for orifice plates and approaches one for long shaped nozzles. The default is 0.5
 (`outlet_coefficient`). The voidage at incipient fluidization is taken as that of the packed
 bed, $\varepsilon_0 = 0.4$.
 
@@ -1122,8 +1131,9 @@ $$
 $$
 
 The chambers have separate air and do not exchange gas. The initial bed mass is distributed in
-proportion to the length. The external nuclei enter the first chamber. All other inputs,
-including the wall conductance $UA_\mathrm{w}$, apply to each chamber with their full value. The
+proportion to the length. The external nuclei enter the first chamber. The wall conductance $UA_\mathrm{w}$ of the
+vessel is likewise divided in proportion to the length, since the wall area of a chamber grows
+with it. All other inputs apply to each chamber with their full value. The
 side opening and the bed mass control of section 6 are not used, because the weirs set the
 hold-up.
 
@@ -1436,38 +1446,60 @@ A row of chambers is advanced by `Train.advance` in
 [train.py](../processlab/granulator/train.py). The time to the next snapshot is divided into
 equal exchange steps $\Delta t_\mathrm{e}$ of at most 60 s. In each of them every chamber is
 first advanced on its own, with as many growth steps as it needs. Then the solids are moved over
-the weirs, from the first weir to the last, each with the state left by the weir before it
-(`Train.exchange`).
+the weirs (`Train.exchange`).
 
-The flows (7.2) and (7.4) are evaluated once per exchange, and with a long step they would move
-too much. The mass moved is therefore limited to the amount that brings the bed down to the
-crest, or that evens out the weights per area of the two beds:
+The flows (7.2) and (7.4) cannot be evaluated with the levels at the start of the exchange.
+With the default weirs and throughputs, the head that equation (7.2) needs at steady state is
+between less than 1 mm and about 1 cm, and the solids above the crest are fewer than those that pass in 60 s. A gap
+passes the difference in weight between two beds within seconds. The exchange is therefore
+implicit: every weir passes the flow that belongs to the levels at the end of the exchange. Let
+$m_j$ be the mass that weir $j$ passes in $\Delta t_\mathrm{e}$, negative for solids that go
+back through a gap. The bed masses after the exchange are
 
 $$
-\Delta M_\mathrm{of} = \min \left( \dot M_\mathrm{of} \Delta t_\mathrm{e}, \thinspace M_j
-\frac{h_j - z_\mathrm{w}}{h_j} \right)
+M_j' = M_j - m_j + m_{j-1}, \qquad M_1' = M_1 - m_1 + r \thinspace m_J
 \tag{8.16}
 $$
 
+where $J$ is the last weir and $r$ is the share of its stream that the screens return to the
+first chamber, taken from the preceding exchange (zero without screens). By equation (3.10)
+the level is proportional to the mass at constant voidage, $h_j' = h_j M_j'/M_j$. The $J$
+masses follow from one equation per weir. For an overflow weir it is equation (7.2) with the
+level after the exchange:
+
 $$
-\Delta M_\mathrm{uf} = \min \left( \dot M_\mathrm{uf} \Delta t_\mathrm{e}, \thinspace
-\frac{\lvert M_j L_{j+1} - M_{j+1} L_j \rvert}{L_j + L_{j+1}} \right)
+m_j = \frac{2}{3} C_\mathrm{w} \rho_\mathrm{p} (1 - \varepsilon_j) B \sqrt{2 g}
+\thinspace \max \left( h_j' - z_\mathrm{w}, 0 \right)^{3/2} \Delta t_\mathrm{e}
 \tag{8.17}
 $$
 
-The second argument of equation (8.16) follows from equation (3.10), by which the level is
-proportional to the mass at constant voidage. The limits keep the exchange stable for any step.
+For a gap, equation (7.4) is solved for the pressure difference, which removes the root and
+its infinite slope at level beds:
 
-They also have a consequence for the results. With the default weirs and throughputs, the head
-that equation (7.2) needs at steady state is below 1 mm, and the solids above the crest are
-fewer than those that pass in 60 s. The second argument then governs. Each exchange lowers the
-bed to its crest, and the coefficient $C_\mathrm{w}$ has no influence. The same applies to the
-gaps of the design "Three chambers with underflow gaps, screens and mill": each exchange evens
-out two neighbouring beds, one pair after the other, and the hold-up depends on
-$\Delta t_\mathrm{e}$. After 4 h of this design the first bed is 0.42 m high with exchanges
-every 60 s and 0.30 m with exchanges every 2 s. Equations (7.2) and (7.4) are resolved only if
-the exchange step is short compared with the time in which the weir passes the solids above the
-crest, or the difference in weight between two beds.
+$$
+g \left( \frac{M_j'}{L_j B} - \frac{M_{j+1}'}{L_{j+1} B} \right) =
+\frac{m_j \lvert m_j \rvert}
+{2 \rho_0 \left( C_\mathrm{w} B s \Delta t_\mathrm{e} \right)^2}
+\tag{8.18}
+$$
+
+Newton's method solves equations (8.17) and (8.18) for all $m_j$ together (`Train.transfers`),
+starting from zero and halving a step that does not lower the largest residual. The Jacobian
+is formed analytically. The scheme is a backward Euler step of the solids balances of the
+chambers. It is stable for any step, and at a steady throughput $\dot M$ it returns
+$m_j = \dot M \Delta t_\mathrm{e}$ only at the heads and weight differences that equations
+(7.2) and (7.4) give for $\dot M$. The hold-up therefore depends on $C_\mathrm{w}$ and not on
+$\Delta t_\mathrm{e}$. After 2 h of the design "Three chambers with underflow gaps, screens
+and mill" the first bed is 0.308 m high with $C_\mathrm{w} = 0.6$ and 0.321 m with
+$C_\mathrm{w} = 0.2$, and exchanges every 10 s change both values by less than 0.5 mm.
+
+The streams are then withdrawn and received (`Train.transfer`). All streams are withdrawn
+before any is received, so each has the composition of its chamber before the exchange. With
+screens, most of the last stream returns, and the circulation through the row can exceed the
+hold-up of a chamber within 60 s (about 1200 kg/h against 15 kg in the design above). A stream
+with the composition of the old bed would then be wrong. If any $m_j$ exceeds one tenth of the
+smallest bed mass, the exchange is divided into equal passes that stay below this share, and
+equations (8.16) to (8.18) are solved again for each pass.
 
 ## 9. Assumptions and limits of validity
 
@@ -1775,41 +1807,67 @@ quantity first appears.
 
 - S. Ergun, Fluid flow through packed columns, Chem. Eng. Prog. 48 (1952) 89–94.
 - V. Gnielinski, Wärme- und Stoffübertragung in Festbetten, Chem.-Ing.-Tech. 52 (1980) 228–236.
-- V. D. Goroshko, R. B. Rozenbaum, O. M. Todes: the expansion relation (3.9) is known under
-  these names. The original publication was not available, and no bibliographic data are given
-  for this reason.
+  doi:[10.1002/cite.330520306](https://doi.org/10.1002/cite.330520306).
+- V. D. Goroshko, R. B. Rozenbaum, O. M. Todes, Approximate relationships in the hydraulics of
+  fluidized beds and constrained fall (in Russian), Izv. Vyssh. Uchebn. Zaved., Neft i Gaz, no.
+  1 (1958) 125–131. The original was not seen, and relation (3.9) is not checked against it.
 - G. Grünewald, A. Dinkova, M. Kind, Fluidized bed spray granulation – From process
   understanding to modeling of nucleation and dust integration, Proceedings of the European
-  Congress of Chemical Engineering (ECCE-6), Copenhagen, 16–20 September 2007.
+  Congress of Chemical Engineering (ECCE-6), Copenhagen, 16–20 September 2007,
+  [full text](https://skoge.folk.ntnu.no/prost/proceedings/ecce6_sep07/upload/2824.pdf).
 - A. Haider, O. Levenspiel, Drag coefficient and terminal velocity of spherical and nonspherical
   particles, Powder Technol. 58 (1989) 63–70.
+  doi:[10.1016/0032-5910(89)80008-7](https://doi.org/10.1016/0032-5910(89)80008-7).
 - S. Heinrich, L. Mörl, Fluidized bed spray granulation – A new model for the description of
   particle wetting and of temperature and concentration distribution, Chem. Eng. Process. 38
   (1999) 635–663.
+  doi:[10.1016/S0255-2701(99)00065-3](https://doi.org/10.1016/S0255-2701(99)00065-3). The model
+  follows its structure; the equations were not checked against its text.
 - S. Heinrich, M. Peglow, M. Ihlow, M. Henneberg, L. Mörl, Analysis of the start-up process in
   continuous fluidized bed spray granulation by population balance modelling, Chem. Eng. Sci. 57
   (2002) 4369–4390.
-- H. M. Hulburt, S. Katz, Some problems in particle technology: a statistical mechanical
+  doi:[10.1016/S0009-2509(02)00352-4](https://doi.org/10.1016/S0009-2509(02)00352-4). The model
+  follows its structure; the equations were not checked against its text.
+- H. M. Hulburt, S. Katz, Some problems in particle technology: A statistical mechanical
   formulation, Chem. Eng. Sci. 19 (1964) 555–574.
+  doi:[10.1016/0009-2509(64)85047-8](https://doi.org/10.1016/0009-2509(64)85047-8).
 - D. R. M. Jones, J. F. Davidson, The flow of particles from a fluidised bed through an orifice,
-  Rheol. Acta 4 (1965) 180–192.
+  Rheol. Acta 4 (1965) 180–192. doi:[10.1007/BF01969254](https://doi.org/10.1007/BF01969254).
+  Only the abstract was consulted.
 - B. Koren, A robust upwind discretization method for advection, diffusion and source terms, in:
   C. B. Vreugdenhil, B. Koren (Eds.), Numerical Methods for Advection–Diffusion Problems, Notes
-  on Numerical Fluid Mechanics 45, Vieweg, Braunschweig, 1993, 117–138.
-- F. Löffler, Staubabscheiden, Thieme, Stuttgart, 1988.
-- C. Mundo, M. Sommerfeld, C. Tropea, Droplet-wall collisions: experimental studies of the
-  deformation and breakup process, Int. J. Multiphase Flow 21 (1995) 151–173.
+  on Numerical Fluid Mechanics 45, Vieweg, Braunschweig (1993) 117–138,
+  [full text](https://ir.cwi.nl/pub/2269).
+- F. Löffler, Staubabscheiden, Thieme, Stuttgart (1988). ISBN 3-13-712201-5. The book was not
+  consulted. The numbers of equation (4.7) for all five ranges are printed in Z. Li,
+  Fortgeschrittene Methoden zur Beschreibung der Wirbelschicht-Sprühgranulation, dissertation,
+  KIT Scientific Publishing, Karlsruhe (2013),
+  doi:[10.5445/KSP/1000036117](https://doi.org/10.5445/KSP/1000036117). The roles of $a_\eta$
+  and $b_\eta$ agree with Li from $Re_\mathrm{p} = 50$, and below 1 with the correlation of
+  Schuch and Löffler (1978) as quoted in
+  [lecture slides by M. Sommerfeld](http://www.prague-sum.com/download/2014/Sommerfeld_Lecture4.pdf).
+  Between 1 and 50 they are not confirmed: Li's formula would exchange them.
+- C. Mundo, M. Sommerfeld, C. Tropea, Droplet-wall collisions: Experimental studies of the
+  deformation and breakup process, Int. J. Multiph. Flow 21 (1995) 151–173.
+  doi:[10.1016/0301-9322(94)00069-V](https://doi.org/10.1016/0301-9322(94)00069-V).
 - R. Radichkov, T. Müller, A. Kienle, S. Heinrich, M. Peglow, L. Mörl, A numerical bifurcation
   analysis of continuous fluidized bed spray granulation with external product classification,
   Chem. Eng. Process. 45 (2006) 826–837.
+  doi:[10.1016/j.cep.2006.02.003](https://doi.org/10.1016/j.cep.2006.02.003).
 - D. Ramkrishna, Population Balances: Theory and Applications to Particulate Systems in
-  Engineering, Academic Press, San Diego, 2000.
+  Engineering, Academic Press, San Diego (2000).
+  doi:[10.1016/B978-0-12-576970-9.X5000-0](https://doi.org/10.1016/B978-0-12-576970-9.X5000-0).
 - W. Sutherland, The viscosity of gases and molecular force, Philos. Mag. 36 (1893) 507–531.
+  doi:[10.1080/14786449308620508](https://doi.org/10.1080/14786449308620508).
 - C. Y. Wen, Y. H. Yu, A generalized method for predicting the minimum fluidization velocity,
   AIChE J. 12 (1966) 610–612.
+  doi:[10.1002/aic.690120343](https://doi.org/10.1002/aic.690120343).
 
-Further reading on the process as a whole: L. Mörl, S. Heinrich, M. Peglow, Fluidized bed spray
-granulation, in: A. D. Salman, M. J. Hounslow, J. P. K. Seville (Eds.), Granulation, Handbook of
-Powder Technology 11, Elsevier, Amsterdam, 2007, 21–188. On fluidized beds in general: D. Kunii,
-O. Levenspiel, Fluidization Engineering, 2nd ed., Butterworth-Heinemann, Boston, 1991. These two
-works were not consulted for the equations of the model.
+Further reading, not consulted for the equations of the model:
+
+- L. Mörl, S. Heinrich, M. Peglow, Fluidized bed spray granulation, in: A. D. Salman, M. J.
+  Hounslow, J. P. K. Seville (Eds.), Granulation, Handbook of Powder Technology 11, Elsevier,
+  Amsterdam (2007) 21–188.
+  doi:[10.1016/S0167-3785(07)80037-6](https://doi.org/10.1016/S0167-3785(07)80037-6).
+- D. Kunii, O. Levenspiel, Fluidization Engineering, 2nd ed., Butterworth-Heinemann, Boston
+  (1991). doi:[10.1016/C2009-0-24190-0](https://doi.org/10.1016/C2009-0-24190-0).

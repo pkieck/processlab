@@ -50,10 +50,6 @@
     <div id="outlet" hidden></div>
     <div id="solver" hidden></div>
   </div>
-  <div class="actions">
-    <p id="message" role="alert" hidden></p>
-    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
-  </div>
 </section>
 <section id="results">
   <div class="bar"><h2>Granulator and size distribution</h2>
@@ -88,6 +84,10 @@
 </section>
 <section id="monitor">
   <div class="bar"><h2>Run monitor</h2><span id="status" role="status">Ready</span></div>
+  <div class="actions">
+    <p id="message" role="alert" hidden></p>
+    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
+  </div>
   <div class="metrics">
     <div>Bed mass<strong id="mBed"></strong></div>
     <div>Median size d₅₀<strong id="mSize"></strong></div>
@@ -104,136 +104,152 @@
   </details>
 </section>
 </main>
-<footer>Layering growth after Heinrich et al. (2002), bed drying reduced from Heinrich and Mörl (1999). See the README for the equations and limits.</footer>
+<footer>Layering growth after Heinrich et al. (2002), bed drying reduced from Heinrich and Mörl (1999). See Theory for the equations and limits.</footer>
 <dialog id="theory" aria-labelledby="theoryTitle">
-  <div class="bar"><h2 id="theoryTitle">Theory primer</h2><button class="plain" id="closeTheory">Close</button></div>
+  <div class="bar"><h2 id="theoryTitle">Theory</h2><button class="plain" id="closeTheory">Close</button></div>
   <div class="primer">
   <nav id="topics" aria-label="Theory topics"></nav>
   <article>
-    <h3>How spray granulation works</h3>
-    <p>Hot air blows up through a bed of particles and holds them in suspension, so that they
-    move like a boiling liquid. A nozzle sprays a solution or suspension onto them. The liquid
-    spreads over the surface, the water evaporates and the solids stay behind as a thin layer.
-    After many passes through the spray a particle has grown shell by shell.</p>
-    <p>This simulation follows two things together. The <b>size distribution</b> says how many
-    particles of each size the bed holds, and changes over hours. The <b>water and heat</b> of
-    the bed change within seconds to minutes. The bed is resolved over its height only.</p>
-    <p>Growth is by layering alone. Particles do not stick to each other or break.</p>
+    <h3>Scope and variables</h3>
+    <p>In fluidized bed spray granulation a solution or suspension is sprayed onto particles that a stream of hot
+    gas holds in suspension. The liquid spreads on the particles, the water evaporates into the gas, and the
+    solids remain as a thin layer. Each particle passes the spray many times and grows layer by layer.</p>
+    <p>Two balances describe the bed. The population balance, over particle size, determines how the
+    sprayed solids are distributed among the particles. The balances of water and energy determine whether
+    the bed evaporates the spray, and at which temperature. The time scales differ. The water on the particles is
+    replaced within seconds, the bed temperature responds within minutes and the size changes over hours.</p>
+    <p>The state variables are the size distribution, common to the whole bed, and the
+    water and enthalpy of the solids in compartments of equal solids mass stacked over the bed height. The
+    bed is uniform over its cross-section. Numbers below refer to the default case: a batch of
+    15&nbsp;kg of 500&nbsp;µm particles in a vessel of 0.4&nbsp;m diameter, 900&nbsp;kg/h of dry air at 90&nbsp;°C, and
+    20&nbsp;kg/h of spray with 30&nbsp;% solids for two hours.</p>
 
-    <h3>Particle growth</h3>
-    <p>Solids land in proportion to surface. A large particle catches more, but it also needs
-    more mass to thicken by the same amount. All sizes therefore grow in diameter at the same
-    rate</p>
-    <math display="block"><mrow><mi>G</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mi>d</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mfrac><mrow><mn>2</mn><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>s</mtext></msub></mrow><mrow><mi>ρ</mi><mi>A</mi></mrow></mfrac></mrow></math>
-    <p>where <math><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>s</mtext></msub></mrow></math> is the rate of solids reaching the particles,
-    <i>ρ</i> their density and <i>A</i> the total surface of the bed. The same solids spread
-    over a larger surface give a thinner layer, so growth slows as the bed grows or fines
-    are added.</p>
-    <p>The number density <i>n</i>(<i>d</i>, <i>t</i>) moves along the size axis at this speed.
-    This is the population balance:</p>
-    <math display="block"><mrow><mfrac><mrow><mo>∂</mo><mi>n</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mi>G</mi><mfrac><mrow><mo>∂</mo><mi>n</mi></mrow><mrow><mo>∂</mo><mi>d</mi></mrow></mfrac><mo>=</mo><msub><mover><mi>n</mi><mo>˙</mo></mover><mtext>nuclei</mtext></msub><mo>+</mo><msub><mover><mi>n</mi><mo>˙</mo></mover><mtext>recycle</mtext></msub><mo>−</mo><msub><mover><mi>n</mi><mo>˙</mo></mover><mtext>product</mtext></msub></mrow></math>
-    <p>In a batch without new particles the number stays fixed and the diameter follows from
-    the mass alone, <math><mrow><mi>d</mi><mo>=</mo><msub><mi>d</mi><mtext>0</mtext></msub><mrow><mo>(</mo><mi>M</mi><mo>/</mo><msub><mi>M</mi><mtext>0</mtext></msub><mo>)</mo></mrow><msup><mrow></mrow><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup></mrow></math>.
-    The default case takes 15 kg of 500 µm cores to 27 kg in two hours, which gives 608 µm.
-    The simulation reports a median of 606 µm and a layer of 54 µm.</p>
-    <p class="see">Pick <b>Batch coating</b> and compare the curves <b>Start</b> and
-    <b>Bed</b>. Choose <b>Growth rate</b> in one of the charts of the run monitor.</p>
+    <h3>Population balance</h3>
+    <p>Let <math><mrow><mi>n</mi><mo form="prefix" stretchy="false">(</mo><mi>d</mi><mo>,</mo><mi>t</mi><mo form="postfix" stretchy="false">)</mo></mrow></math> (1/m) be the number of particles per unit of diameter <math><mrow><mi>d</mi></mrow></math> (m). Growth at the rate <math><mrow><mi>G</mi><mo>=</mo><mi mathvariant="normal">d</mi><mi>d</mi><mo>/</mo><mi mathvariant="normal">d</mi><mi>t</mi></mrow></math>
+    (m/s) moves particles along the size axis:</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mi>n</mi></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mi>G</mi><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mi>n</mi></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>d</mi></mrow></mfrac><mo>=</mo><msub><mover><mrow><mi>n</mi></mrow><mo>˙</mo></mover><mtext>nuc</mtext></msub><mo>+</mo><msub><mover><mrow><mi>n</mi></mrow><mo>˙</mo></mover><mtext>rec</mtext></msub><mo>−</mo><msub><mover><mrow><mi>n</mi></mrow><mo>˙</mo></mover><mtext>prod</mtext></msub></mrow></math><span>(1)</span></div>
+    <p>The source terms (1/(m&nbsp;s)) are the supply of nuclei, the material returned from screens and mill less the
+    oversize sent there, and the product. Agglomeration, attrition and breakage are excluded.</p>
+    <p>The solids deposited in the bed, <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>dep</mtext></msub></mrow></math> (kg/s), are distributed in proportion to surface. A
+    particle of surface <math><mrow><mi>π</mi><msup><mi>d</mi><mn>2</mn></msup></mrow></math> therefore gains the mass flow <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>dep</mtext></msub><mspace width="0.17em"></mspace><mi>π</mi><msup><mi>d</mi><mn>2</mn></msup><mo>/</mo><mi>A</mi></mrow></math>&#8288;, where <math><mrow><mi>A</mi></mrow></math> is the
+    surface of all particles (m²). Its mass is <math><mrow><msub><mi>ρ</mi><mtext>p</mtext></msub><mi>π</mi><msup><mi>d</mi><mn>3</mn></msup><mo>/</mo><mn>6</mn></mrow></math>&#8288;, with the particle density <math><mrow><msub><mi>ρ</mi><mtext>p</mtext></msub></mrow></math> (kg/m³), so that</p>
+    <div class="eq"><math display="block"><mrow><mi>G</mi><mo>=</mo><mfrac><mrow><mn>2</mn><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>dep</mtext></msub></mrow><mrow><msub><mi>ρ</mi><mtext>p</mtext></msub><mi>A</mi></mrow></mfrac></mrow></math><span>(2)</span></div>
+    <p>The growth rate is the same for all sizes. It falls as the surface of the bed increases, for example when
+    fine nuclei are added.</p>
+    <p>In a batch without new nuclei the number of particles is constant and the diameter follows from the
+    bed mass <math><mrow><mi>M</mi></mrow></math> alone, <math><mrow><mi>d</mi><mo>/</mo><msub><mi>d</mi><mn>0</mn></msub><mo>=</mo><mo form="prefix" stretchy="false">(</mo><mi>M</mi><mo>/</mo><msub><mi>M</mi><mn>0</mn></msub><msup><mo form="postfix" stretchy="false">)</mo><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup></mrow></math>&#8288;, where the index 0 denotes the start. In the default case the mass
+    rises from 15 to 27&nbsp;kg, which gives 608&nbsp;µm. The simulation gives a median of 606&nbsp;µm and a layer of 54&nbsp;µm.</p>
+    <p><b>Dust.</b> Spray that reaches no particle dries to dust. It consists of the overspray share, which is an input,
+    and of the drops that pass through the bed. The filter returns a given share of the dust. Of this, a given part sticks to
+    the particles and counts towards <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>dep</mtext></msub></mrow></math>&#8288;, and the rest forms nuclei. A feed of external nuclei can be
+    added in continuous operation.</p>
+    <p class="see">The run monitor plots <b>Growth rate</b> and <b>Layer thickness</b>. The dust shares are set under
+    <b>Solids → Dust and nuclei</b>.</p>
 
-    <h3>Fluidization</h3>
-    <p>The gas velocity must lie between two limits. Below the <b>minimum fluidization</b>
-    velocity the particles rest on each other and the bed does not move. Above the
-    <b>terminal velocity</b> of a particle the gas carries it out. Both rise with size:</p>
+    <h3>Water and energy balances</h3>
+    <p>Compartment <math><mrow><mi>k</mi></mrow></math> of <math><mrow><mi>N</mi></mrow></math>&#8288;, counted from the distributor, holds the solids mass <math><mrow><mi>M</mi><mo>/</mo><mi>N</mi></mrow></math>&#8288;, the water <math><mrow><msub><mi>W</mi><mi>k</mi></msub></mrow></math> (kg) and
+    the enthalpy <math><mrow><msub><mi>H</mi><mi>k</mi></msub><mo>=</mo><mo form="prefix" stretchy="false">(</mo><msub><mi>c</mi><mtext>s</mtext></msub><mi>M</mi><mo>/</mo><mi>N</mi><mo>+</mo><msub><mi>c</mi><mtext>l</mtext></msub><msub><mi>W</mi><mi>k</mi></msub><mo form="postfix" stretchy="false">)</mo><msub><mi>T</mi><mi>k</mi></msub></mrow></math> (J). <math><mrow><msub><mi>T</mi><mi>k</mi></msub></mrow></math> is the temperature of its solids (°C), and
+    <math><mrow><msub><mi>c</mi><mtext>s</mtext></msub></mrow></math> and <math><mrow><msub><mi>c</mi><mtext>l</mtext></msub></mrow></math> are the heat capacities of dry solids and water (J/(kg&nbsp;K)). The balances are</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mi mathvariant="normal">d</mi><msub><mi>W</mi><mi>k</mi></msub></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mrow><mtext>w</mtext><mo>,</mo><mi>k</mi></mrow></msub><mo>−</mo><msub><mover><mrow><mi>E</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub><mo>+</mo><mfrac><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow><mrow><msub><mi>t</mi><mtext>mix</mtext></msub></mrow></mfrac><mo form="prefix" stretchy="false">(</mo><msub><mi>W</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><mn>2</mn><msub><mi>W</mi><mi>k</mi></msub><mo>+</mo><msub><mi>W</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(3)</span></div>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mi mathvariant="normal">d</mi><msub><mi>H</mi><mi>k</mi></msub></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mover><mrow><mi>H</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub><mo>+</mo><msub><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub><mo>−</mo><msub><mover><mrow><mi>E</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub><mo form="prefix" stretchy="false">(</mo><mi>L</mi><mo>+</mo><msub><mi>c</mi><mtext>v</mtext></msub><msub><mi>T</mi><mi>k</mi></msub><mo form="postfix" stretchy="false">)</mo><mo>−</mo><mfrac><mrow><mi>U</mi><mi>A</mi></mrow><mrow><mi>N</mi></mrow></mfrac><mo form="prefix" stretchy="false">(</mo><msub><mi>T</mi><mi>k</mi></msub><mo>−</mo><msub><mi>T</mi><mtext>amb</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo>+</mo><mfrac><mrow><msup><mi>N</mi><mn>2</mn></msup></mrow><mrow><msub><mi>t</mi><mtext>mix</mtext></msub></mrow></mfrac><mo form="prefix" stretchy="false">(</mo><msub><mi>H</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>−</mo><mn>2</mn><msub><mi>H</mi><mi>k</mi></msub><mo>+</mo><msub><mi>H</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(4)</span></div>
+    <p>where <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mrow><mtext>w</mtext><mo>,</mo><mi>k</mi></mrow></msub></mrow></math> is the spray water landing in the compartment (kg/s), <math><mrow><msub><mover><mrow><mi>E</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub></mrow></math> the evaporation
+    (kg/s), <math><mrow><msub><mover><mrow><mi>H</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub></mrow></math> the enthalpy brought by spray, returned dust and nuclei (W), <math><mrow><msub><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub></mrow></math> the heat from the
+    gas (W), <math><mrow><mi>L</mi></mrow></math> = 2.5&nbsp;MJ/kg the latent heat at 0&nbsp;°C and <math><mrow><msub><mi>c</mi><mtext>v</mtext></msub></mrow></math> = 1860&nbsp;J/(kg&nbsp;K) the heat capacity of vapour. <math><mrow><mi>U</mi><mi>A</mi></mrow></math> is
+    the conductance of the wall (W/K). The last terms describe the mixing of the solids between neighbouring
+    compartments with the mixing time <math><mrow><msub><mi>t</mi><mtext>mix</mtext></msub></mrow></math> (s). They have one neighbour only at the bottom and at the top.</p>
+    <p>The gas rises through the compartments in plug flow. Its humidity <math><mrow><mi>Y</mi></mrow></math> (kg vapour per kg dry air) and
+    temperature <math><mrow><msub><mi>T</mi><mtext>g</mtext></msub></mrow></math> approach equilibrium with the solids of each compartment exponentially:</p>
+    <div class="eq"><math display="block"><mrow><msub><mover><mrow><mi>E</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub><mo>=</mo><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub><mrow><mo>[</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mo form="prefix" stretchy="false">(</mo><msub><mi>T</mi><mi>k</mi></msub><mo form="postfix" stretchy="false">)</mo><mo>−</mo><msub><mi>Y</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>]</mo></mrow><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo form="prefix">−</mo><msub><mi>φ</mi><mi>k</mi></msub><msub><mi>N</mi><mtext>m</mtext></msub></mrow></msup><mo>)</mo></mrow><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>N</mi><mtext>m</mtext></msub><mo>=</mo><mfrac><mrow><mi>β</mi><msub><mi>ρ</mi><mtext>a</mtext></msub><mi>A</mi></mrow><mrow><mi>N</mi><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub></mrow></mfrac></mrow></math><span>(5)</span></div>
+    <div class="eq"><math display="block"><mrow><msub><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover><mi>k</mi></msub><mo>=</mo><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub><msub><mi>c</mi><mtext>g</mtext></msub><mo form="prefix" stretchy="false">(</mo><msub><mi>T</mi><mrow><mtext>g</mtext><mo>,</mo><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>T</mi><mi>k</mi></msub><mo form="postfix" stretchy="false">)</mo><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo form="prefix">−</mo><msub><mi>N</mi><mtext>h</mtext></msub></mrow></msup><mo>)</mo></mrow><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>N</mi><mtext>h</mtext></msub><mo>=</mo><mfrac><mrow><mi>α</mi><mi>A</mi></mrow><mrow><mi>N</mi><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub><msub><mi>c</mi><mtext>g</mtext></msub></mrow></mfrac></mrow></math><span>(6)</span></div>
+    <p>Here <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub></mrow></math> is the flow of dry air (kg/s), <math><mrow><msub><mi>Y</mi><mtext>sat</mtext></msub></mrow></math> the humidity at saturation, <math><mrow><mi>β</mi></mrow></math> (m/s) and <math><mrow><mi>α</mi></mrow></math>
+    (W/(m²&nbsp;K)) the mass and heat transfer coefficients, <math><mrow><msub><mi>ρ</mi><mtext>a</mtext></msub></mrow></math> the mass of dry air per gas volume (kg/m³) and
+    <math><mrow><msub><mi>c</mi><mtext>g</mtext></msub></mrow></math> the heat capacity of the gas per kg of dry air. <math><mrow><msub><mi>N</mi><mtext>m</mtext></msub></mrow></math> and <math><mrow><msub><mi>N</mi><mtext>h</mtext></msub></mrow></math> are numbers of transfer units.
+    The index <math><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></math> denotes the gas entering the compartment.</p>
+    <p>All of the surface exchanges heat, but only the wetted share evaporates. This <b>degree of wetting</b> is</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>φ</mi><mi>k</mi></msub><mo>=</mo><mi>min</mi><mrow><mo>(</mo><mn>1</mn><mo>,</mo><mfrac><mrow><mi>N</mi><msub><mi>W</mi><mi>k</mi></msub></mrow><mrow><msub><mi>ρ</mi><mtext>w</mtext></msub><mi>δ</mi><mi>A</mi></mrow></mfrac><mo>)</mo></mrow></mrow></math><span>(7)</span></div>
+    <p>for a liquid film of thickness <math><mrow><mi>δ</mi></mrow></math> (m) and density <math><mrow><msub><mi>ρ</mi><mtext>w</mtext></msub></mrow></math> = 1000&nbsp;kg/m³. If the gas is more humid than
+    saturated gas at <math><mrow><msub><mi>T</mi><mi>k</mi></msub></mrow></math>&#8288;, water condenses on the whole surface.</p>
+    <p><b>Overall balance.</b> With the evaporated water <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>w</mtext></msub></mrow></math> (kg/s) and the heat capacity of dry air
+    <math><mrow><msub><mi>c</mi><mtext>a</mtext></msub></mrow></math> = 1005&nbsp;J/(kg&nbsp;K), the gas cools by about</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>w</mtext></msub><mi>L</mi></mrow><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub><msub><mi>c</mi><mtext>a</mtext></msub></mrow></mfrac></mrow></math><span>(8)</span></div>
+    <p>The default case evaporates 14&nbsp;kg/h into 900&nbsp;kg/h of dry air, which gives 39&nbsp;K. The simulated outlet
+    temperature is 51&nbsp;°C. The bed has a surface of 121&nbsp;m² and 235 heat transfer units at the start, so the gas
+    reaches the temperature of the solids within the first centimetre, and a degree of wetting below 0.1&nbsp;% suffices.
+    The limit is the capacity of the gas. It is saturated near 33&nbsp;°C after taking up about 21&nbsp;kg/h of water. At a higher
+    spray rate water accumulates, <math><mrow><mi>φ</mi></mrow></math> rises to 1 and the bed floods. The model continues beyond this point, but a real
+    bed would form lumps and defluidize.</p>
+    <p class="see">The design <b>Batch, too much spray</b> shows flooding in <b>Degree of wetting</b> and
+    <b>Bed temperature</b>.</p>
+
+    <h3>Fluidization and transfer</h3>
+    <p>The state of the bed depends on the Reynolds and Archimedes numbers of a particle of the Sauter diameter
+    <math><mrow><msub><mi>d</mi><mn>32</mn></msub><mo>=</mo><mo>∑</mo><msup><mi>d</mi><mn>3</mn></msup><mo>/</mo><mo>∑</mo><msup><mi>d</mi><mn>2</mn></msup></mrow></math>&#8288;, summed over all particles:</p>
+    <div class="eq"><math display="block"><mrow><mi>Re</mi><mo>=</mo><mfrac><mrow><mi>ρ</mi><mi>u</mi><msub><mi>d</mi><mn>32</mn></msub></mrow><mrow><mi>μ</mi></mrow></mfrac><mo>,</mo><mspace width="1.8em"></mspace><mi>Ar</mi><mo>=</mo><mfrac><mrow><mi>g</mi><mi>ρ</mi><mo form="prefix" stretchy="false">(</mo><msub><mi>ρ</mi><mtext>p</mtext></msub><mo>−</mo><mi>ρ</mi><mo form="postfix" stretchy="false">)</mo><msubsup><mi>d</mi><mn>32</mn><mn>3</mn></msubsup></mrow><mrow><msup><mi>μ</mi><mn>2</mn></msup></mrow></mfrac></mrow></math><span>(9)</span></div>
+    <p>where <math><mrow><mi>u</mi></mrow></math> is the superficial gas velocity (m/s), <math><mrow><mi>ρ</mi></mrow></math> and <math><mrow><mi>μ</mi></mrow></math> are the density (kg/m³) and viscosity (Pa&nbsp;s) of the gas at bed
+    temperature and <math><mrow><mi>g</mi></mrow></math> is 9.81&nbsp;m/s². The voidage <math><mrow><mi>ε</mi></mrow></math> follows from the expansion law of Goroshko, Rozenbaum and Todes, and the bed
+    height <math><mrow><mi>h</mi></mrow></math> (m) from the solids mass and the cross-section <math><mrow><mi>S</mi></mrow></math> (m²):</p>
+    <div class="eq"><math display="block"><mrow><mi>ε</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><mn>18</mn><mi>Re</mi><mo>+</mo><mn>0.36</mn><msup><mi>Re</mi><mn>2</mn></msup></mrow><mrow><mi>Ar</mi></mrow></mfrac><mo>)</mo></mrow><mn>0.21</mn></msup><mo>,</mo><mspace width="1.8em"></mspace><mi>h</mi><mo>=</mo><mfrac><mrow><mi>M</mi></mrow><mrow><msub><mi>ρ</mi><mtext>p</mtext></msub><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ε</mi><mo form="postfix" stretchy="false">)</mo><mi>S</mi></mrow></mfrac></mrow></math><span>(10)</span></div>
+    <p>The voidage is limited to the range 0.40 to 0.95. The pressure drop of the bed is its weight per area, <math><mrow><mi>M</mi><mi>g</mi><mo>/</mo><mi>S</mi></mrow></math>&#8288;.</p>
+    <p>The gas velocity has to lie between the minimum fluidization velocity (Wen and Yu) and the terminal velocity of
+    the particles (Haider and Levenspiel). For particles of 1500&nbsp;kg/m³ in air at 52&nbsp;°C these are:</p>
     <table>
-      <thead><tr><th scope="col">Diameter</th><th scope="col">Minimum fluidization</th><th scope="col">Terminal velocity</th></tr></thead>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Minimum fluidization velocity</th><th scope="col">Terminal velocity</th></tr></thead>
       <tbody>
-        <tr><td>200 µm</td><td>0.02 m/s</td><td>1.0 m/s</td></tr>
-        <tr><td>500 µm</td><td>0.11 m/s</td><td>3.1 m/s</td></tr>
-        <tr><td>1000 µm</td><td>0.35 m/s</td><td>5.4 m/s</td></tr>
-        <tr><td>2000 µm</td><td>0.79 m/s</td><td>8.4 m/s</td></tr>
+    <tr><td>200&nbsp;µm</td><td>0.02&nbsp;m/s</td><td>1.0&nbsp;m/s</td></tr>
+    <tr><td>500&nbsp;µm</td><td>0.11&nbsp;m/s</td><td>3.1&nbsp;m/s</td></tr>
+    <tr><td>1000&nbsp;µm</td><td>0.35&nbsp;m/s</td><td>5.4&nbsp;m/s</td></tr>
+    <tr><td>2000&nbsp;µm</td><td>0.79&nbsp;m/s</td><td>8.4&nbsp;m/s</td></tr>
       </tbody>
     </table>
-    <p>These values are for particles of 1500 kg/m³ in air at 52 °C. The default bed runs at
-    1.85 m/s, so it would lose particles of 200 µm. The model only warns of this and keeps
-    them in the bed.</p>
-    <p>Between the limits the bed expands. Its voidage <i>ε</i>, the share of the volume filled
-    by gas, follows from the particle Reynolds number Re and the Archimedes number Ar, which
-    compares weight less buoyancy with viscous forces:</p>
-    <math display="block"><mrow><mi>ε</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><mn>18</mn><mi>Re</mi><mo>+</mo><mn>0.36</mn><msup><mi>Re</mi><mn>2</mn></msup></mrow><mrow><mi>Ar</mi></mrow></mfrac><mo>)</mo></mrow><mn>0.21</mn></msup></mrow></math>
-    <p>The bed height follows from the bed mass and this voidage. It decides how deep the
-    spray reaches in relative terms and whether material gets to the outlet.</p>
-    <p class="see">The drawing shows bed height and <i>ε</i>. The table below the profiles
-    lists the gas velocity beside the minimum fluidization velocity and the pressure drop,
-    which is the bed weight per area.</p>
+    <p>The default bed operates at 1.85&nbsp;m/s. The model warns if the velocity is outside these limits but does not remove
+    entrained particles.</p>
+    <p>The transfer coefficients <math><mrow><mi>α</mi><mo>=</mo><mi>Nu</mi><mspace width="0.17em"></mspace><mi>λ</mi><mo>/</mo><msub><mi>d</mi><mn>32</mn></msub></mrow></math> and <math><mrow><mi>β</mi><mo>=</mo><mi>Sh</mi><mspace width="0.17em"></mspace><mi>D</mi><mo>/</mo><msub><mi>d</mi><mn>32</mn></msub></mrow></math>&#8288;, with the conductivity <math><mrow><mi>λ</mi></mrow></math> (W/(m&nbsp;K)) of
+    the gas and the diffusivity <math><mrow><mi>D</mi></mrow></math> (m²/s) of vapour in it, follow from the correlation of Gnielinski for particles in a bed:</p>
+    <div class="eq"><math display="block"><mrow><mi>Nu</mi><mo>=</mo><mrow><mo>[</mo><mn>1</mn><mo>+</mo><mn>1.5</mn><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ε</mi><mo form="postfix" stretchy="false">)</mo><mo>]</mo></mrow><mrow><mo>(</mo><mn>2</mn><mo>+</mo><msqrt><mrow><msubsup><mi>Nu</mi><mtext>lam</mtext><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>Nu</mi><mtext>turb</mtext><mn>2</mn></msubsup></mrow></msqrt><mo>)</mo></mrow></mrow></math><span>(11)</span></div>
+    <div class="eq"><math display="block"><mrow><msub><mi>Nu</mi><mtext>lam</mtext></msub><mo>=</mo><mn>0.664</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mi>ε</mi><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><msup><mi>Pr</mi><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>Nu</mi><mtext>turb</mtext></msub><mo>=</mo><mfrac><mrow><mn>0.037</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mi>ε</mi><mn>0.8</mn></msubsup><mi>Pr</mi></mrow><mrow><mn>1</mn><mo>+</mo><mn>2.443</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mi>ε</mi><mrow><mo form="prefix">−</mo><mn>0.1</mn></mrow></msubsup><mo form="prefix" stretchy="false">(</mo><msup><mi>Pr</mi><mrow><mn>2</mn><mo>/</mo><mn>3</mn></mrow></msup><mo>−</mo><mn>1</mn><mo form="postfix" stretchy="false">)</mo></mrow></mfrac></mrow></math><span>(12)</span></div>
+    <p>with <math><mrow><msub><mi>Re</mi><mi>ε</mi></msub><mo>=</mo><mi>Re</mi><mo>/</mo><mi>ε</mi></mrow></math> and Pr = 0.7. The Sherwood number Sh follows with Sc = 0.6 in place of Pr.</p>
 
-    <h3>Where the spray lands</h3>
-    <p>Particles in the way of the drops catch them, as in a wet scrubber. The drop flow falls
-    along the spray path <i>s</i>:</p>
-    <math display="block"><mrow><mfrac><mrow><mi>d</mi><mover><mi>M</mi><mo>˙</mo></mover></mrow><mrow><mi>d</mi><mi>s</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mi>λ</mi><mover><mi>M</mi><mo>˙</mo></mover><mo>,</mo><mspace width="2em"></mspace><mi>λ</mi><mo>=</mo><mfrac><mrow><mn>3</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mfrac><mrow><mn>1</mn><mo>−</mo><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></mfrac><mfrac><mrow><mi>η</mi></mrow><mrow><msub><mi>d</mi><mtext>32</mtext></msub></mrow></mfrac></mrow></math>
-    <p><math><mrow><msub><mi>d</mi><mtext>32</mtext></msub></mrow></math> is the Sauter diameter, the size with the same ratio
-    of volume to surface as the whole bed. <math><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></math> is the voidage
-    inside the spray, where the atomizing air thins the bed. The efficiency <i>η</i> is the
-    share of the drops heading for a particle that hit it and do not follow the gas around
-    it. It depends on the Stokes number</p>
-    <math display="block"><mrow><mi>St</mi><mo>=</mo><mfrac><mrow><msub><mi>ρ</mi><mtext>drop</mtext></msub><mi>u</mi><msubsup><mi>d</mi><mtext>drop</mtext><mn>2</mn></msubsup></mrow><mrow><mn>18</mn><mi>μ</mi><msub><mi>d</mi><mtext>32</mtext></msub></mrow></mfrac></mrow></math>
-    <p>with the drop speed <i>u</i> relative to the gas. Fast or large drops have a high St and
-    hit. At 40 µm and 20 m/s against 500 µm particles nearly all of them do. The reach is
-    the depth in which 95 % of the drops are caught, 3/<i>λ</i>:</p>
+    <h3>Spray deposition</h3>
+    <p>The particles in the path of the spray collect the drops like the packing of a wet scrubber. The flow of drops
+    <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>d</mtext></msub></mrow></math> decreases along the path <math><mrow><mi>x</mi></mrow></math> (m) of the spray:</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mi mathvariant="normal">d</mi><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>d</mtext></msub></mrow><mrow><mi mathvariant="normal">d</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mo form="prefix">−</mo><mi>Λ</mi><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>d</mtext></msub><mo>,</mo><mspace width="1.8em"></mspace><mi>Λ</mi><mo>=</mo><mfrac><mrow><mn>3</mn></mrow><mrow><mn>2</mn></mrow></mfrac><mfrac><mrow><mn>1</mn><mo>−</mo><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></mfrac><mfrac><mrow><mi>η</mi></mrow><mrow><msub><mi>d</mi><mn>32</mn></msub></mrow></mfrac></mrow></math><span>(13)</span></div>
+    <p><math><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></math> is the voidage in the spray jet, an input. The impingement efficiency <math><mrow><mi>η</mi></mrow></math> is the share of the drops
+    approaching a particle that hit it instead of following the gas around it (Löffler):</p>
+    <div class="eq"><math display="block"><mrow><mi>η</mi><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mrow><mi>St</mi></mrow><mrow><mi>St</mi><mo>+</mo><mi>a</mi></mrow></mfrac><mo>)</mo></mrow><mi>b</mi></msup><mo>,</mo><mspace width="1.8em"></mspace><mi>St</mi><mo>=</mo><mfrac><mrow><msub><mi>ρ</mi><mtext>w</mtext></msub><msub><mi>u</mi><mtext>rel</mtext></msub><msubsup><mi>d</mi><mtext>drop</mtext><mn>2</mn></msubsup></mrow><mrow><mn>18</mn><mi>μ</mi><msub><mi>d</mi><mn>32</mn></msub></mrow></mfrac></mrow></math><span>(14)</span></div>
+    <p>The Stokes number St contains the drop diameter <math><mrow><msub><mi>d</mi><mtext>drop</mtext></msub></mrow></math> (m) and the velocity <math><mrow><msub><mi>u</mi><mtext>rel</mtext></msub></mrow></math> (m/s) of
+    the drops relative to the gas. The constants <math><mrow><mi>a</mi></mrow></math> and <math><mrow><mi>b</mi></mrow></math> are tabulated for ranges of the Reynolds number formed with
+    <math><mrow><msub><mi>u</mi><mtext>rel</mtext></msub></mrow></math> and <math><mrow><msub><mi>d</mi><mn>32</mn></msub></mrow></math>&#8288;. They are interpolated linearly in log Re between the middles of the ranges, so <math><mrow><mi>η</mi></mrow></math> is continuous in Re.
+    For Re above 90, as in the default case, <math><mrow><mi>a</mi></mrow></math> = 0.25 and <math><mrow><mi>b</mi></mrow></math> = 2. Every drop that hits a particle sticks.</p>
+    <p>The reach <math><mrow><mn>3</mn><mo>/</mo><mi>Λ</mi></mrow></math> is the depth in which 95&nbsp;% of the drops are collected. At the start of the default case it depends on the
+    spray as follows:</p>
     <table>
-      <thead><tr><th scope="col">Change to the default case</th><th scope="col">Reach</th></tr></thead>
+      <thead><tr><th scope="col">Spray</th><th scope="col">Reach</th></tr></thead>
       <tbody>
-        <tr><td>None: 40 µm drops, jet voidage 0.97</td><td>3.2 cm</td></tr>
-        <tr><td>3 µm drops, which partly follow the gas</td><td>4.7 cm</td></tr>
-        <tr><td>Jet voidage 0.99</td><td>9.9 cm</td></tr>
+    <tr><td>Drops of 40&nbsp;µm, <math><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></math> = 0.97 (default)</td><td>3.2&nbsp;cm</td></tr>
+    <tr><td>Drops of 3&nbsp;µm, which partly follow the gas</td><td>4.7&nbsp;cm</td></tr>
+    <tr><td>Drops of 40&nbsp;µm, <math><mrow><msub><mi>ε</mi><mtext>jet</mtext></msub></mrow></math> = 0.99</td><td>9.9&nbsp;cm</td></tr>
       </tbody>
     </table>
-    <p>The bed is about 40 cm deep, so a <b>top spray</b> wets only its uppermost part and a
-    <b>bottom spray</b> only its lowest. In a shallow bed sprayed from below, some drops pass
-    through, dry in the air above and leave as dust.</p>
-    <p class="see">See <b>Spray landing</b> below the drawing. Try the jet voidage and the
-    nozzle position on the <b>Process</b> tab.</p>
+    <p>The bed is about 40&nbsp;cm deep. A top spray therefore wets its upper end only and a bottom spray its lower end. A
+    bottom spray can pass through a shallow bed, and the drops that pass become dust.</p>
+    <p class="see"><b>Spray landing</b> below the drawing shows the share collected in each compartment.</p>
 
-    <h3>Drying</h3>
-    <p>Liquid forms a film of thickness <i>δ</i> on part of the surface. The <b>degree of
-    wetting</b> <i>φ</i> is the wetted share. With the water <i>W</i> in the bed and the
-    surface <i>A</i>,</p>
-    <math display="block"><mrow><mi>φ</mi><mo>=</mo><mi>min</mi><mrow><mo>(</mo><mn>1</mn><mo>,</mo><mfrac><mrow><mi>W</mi></mrow><mrow><msub><mi>ρ</mi><mtext>w</mtext></msub><mi>δ</mi><mi>A</mi></mrow></mfrac><mo>)</mo></mrow></mrow></math>
-    <p>Only the wetted share evaporates, while the whole surface takes heat from the air. Air
-    passing a layer of the bed approaches saturation at the temperature of the solids,</p>
-    <math display="block"><mrow><mover><mi>m</mi><mo>˙</mo></mover><mo>=</mo><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>air</mtext></msub><mrow><mo>(</mo><msub><mi>Y</mi><mtext>sat</mtext></msub><mo>−</mo><msub><mi>Y</mi><mtext>in</mtext></msub><mo>)</mo></mrow><mrow><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>NTU</mi><mspace width='0.15em'></mspace><mi>φ</mi></mrow></msup><mo>)</mo></mrow><mo>,</mo><mspace width="2em"></mspace><mi>NTU</mi><mo>=</mo><mfrac><mrow><mi>β</mi><msub><mi>ρ</mi><mtext>air</mtext></msub><mi>A</mi></mrow><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>air</mtext></msub></mrow></mfrac></mrow></math>
-    <p>Here <i>Y</i> is the water vapour carried per kg of dry air and <i>β</i> the mass
-    transfer coefficient, from the correlation of Gnielinski for particles in a bed. The
-    surface of a bed is so large, 120 m² in the default case, that the air reaches the solids
-    temperature within a few centimetres. A wetting well below 1 % is then enough to
-    evaporate all the spray.</p>
-    <p>The outlet temperature follows from the heat balance. The default case evaporates
-    14 kg/h of water with 900 kg/h of dry air:</p>
-    <math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>water</mtext></msub><mi>L</mi></mrow><mrow><msub><mover><mi>M</mi><mo>˙</mo></mover><mtext>air</mtext></msub><msub><mi>c</mi><mtext>p</mtext></msub></mrow></mfrac></mrow></math>
-    <p>With the latent heat <i>L</i> = 2.5 MJ/kg this is about 38 K. The air enters at 90 °C
-    and leaves at 51 °C.</p>
-    <p>The air can take only so much. At these inlet conditions it saturates near 33 °C,
-    after about 21 kg/h of water. Spray beyond that stays in the bed, <i>φ</i> climbs to 1
-    and the bed floods. A real bed would form lumps and collapse, which the model does not
-    describe.</p>
-    <p class="see">Run <b>Batch, too much spray</b>. Watch <b>Degree of wetting</b> and
-    <b>Temperature</b>. <b>Balances</b> in the run monitor shows that water and energy are
-    conserved.</p>
-
-    <h3>Continuous operation</h3>
-    <p>Product leaves through an opening in the side wall so that the bed mass stays at its
-    setpoint. Fluidized solids drain from it like a liquid from an orifice, and nothing leaves
-    while the bed surface is below it.</p>
-    <p>Layering creates no particles. Each particle that leaves must be replaced by a new
-    nucleus, or the bed coarsens until it holds only a few large particles. Nuclei come from
-    an outside feed, from spray that dried to dust, or from a mill.</p>
-    <p><b>Classifying outlet.</b> Air blown into the outlet lets coarse particles fall out and
-    returns the fines. The product size then follows from the balance of numbers. One
-    particle leaves for each nucleus fed, so with 0.02 kg/h of 150 µm nuclei and 6 kg/h of
-    product a particle leaves at about <math><mrow><mn>150</mn><mo>×</mo><mroot><mn>300</mn><mn>3</mn></mroot><mo>≈</mo><mn>1000</mn></mrow></math> µm.
-    Fewer nuclei give coarser product.</p>
-    <p><b>Screens and mill.</b> Withdrawn material is screened. The share between the screens
-    is product, fines return as they are and oversize returns milled. The mill now sets the
-    supply of nuclei, and it depends on how much oversize the bed made some hours before.
-    This delayed feedback can swing without ever settling:</p>
+    <h3>Outlet and classification</h3>
+    <p>In continuous operation of a single vessel, solids leave through an opening in the side wall whenever the bed
+    mass exceeds its setpoint. The largest flow (kg/s) is that of a liquid from an orifice (Jones and Davidson):</p>
+    <div class="eq"><math display="block"><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>o</mtext></msub><mo>=</mo><msub><mi>C</mi><mtext>o</mtext></msub><msub><mi>ρ</mi><mtext>b</mtext></msub><msub><mi>A</mi><mtext>o</mtext></msub><msqrt><mrow><mn>2</mn><mi>g</mi><msub><mi>h</mi><mn>0</mn></msub></mrow></msqrt><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>ρ</mi><mtext>b</mtext></msub><mo>=</mo><mn>0.6</mn><mspace width="0.17em"></mspace><msub><mi>ρ</mi><mtext>p</mtext></msub></mrow></math><span>(15)</span></div>
+    <p>with the discharge coefficient <math><mrow><msub><mi>C</mi><mtext>o</mtext></msub></mrow></math>&#8288;, the area <math><mrow><msub><mi>A</mi><mtext>o</mtext></msub></mrow></math> of the opening (m²), the bulk density <math><mrow><msub><mi>ρ</mi><mtext>b</mtext></msub></mrow></math> at incipient
+    fluidization (kg/m³) and the depth <math><mrow><msub><mi>h</mi><mn>0</mn></msub></mrow></math> (m) of the bed above the opening, converted to that density. No solids leave
+    from a bed whose surface is below the opening.</p>
+    <p>Two arrangements select the product. A <b>classifying outlet</b> releases particles above a cut size and returns finer
+    ones to the bed. With <b>screens and a mill</b>, the fraction between two screens is product, undersize returns
+    unchanged and oversize returns milled. Each separation has a finite sharpness, described by a cumulative normal distribution.</p>
+    <p>Layering creates no particles, so in steady operation the supply of nuclei has to equal the number of particles leaving. This
+    fixes the product size. For 0.02&nbsp;kg/h of nuclei of 150&nbsp;µm and 6&nbsp;kg/h of product, a particle leaves with
+    300 times its initial mass, that is, at <math><mrow><mn>150</mn><mroot><mrow><mn>300</mn></mrow><mn>3</mn></mroot></mrow></math> ≈ 1000&nbsp;µm.</p>
+    <p>A mill makes the nuclei from oversize that the bed produced hours before. This delayed feedback can sustain
+    oscillations. Too many nuclei at once increase the surface, growth slows by Eq. (2), and little product leaves until
+    the new particles have grown.</p>
     <figure>
       <svg viewBox="0 0 420 232" role="img" aria-label="Median particle size over 40 hours. With oversize milled to 600 µm the swings die out near 815 µm. Milled to 450 µm they continue between about 510 and 1000 µm">
         <path class="grid" d="M46,196.0H404"/><text x="40" y="200.0" text-anchor="end">400</text>
@@ -250,62 +266,64 @@
         <path class="heat" d="M46.0,171.4L48.2,167.7L50.5,164.2L52.7,160.9L55.0,158.0L57.2,155.2L59.4,152.5L61.7,150.1L63.9,147.3L66.1,143.0L68.4,138.6L70.6,133.9L72.8,129.0L75.1,123.9L77.3,118.5L79.6,112.8L81.8,106.9L84.0,100.7L86.3,94.3L88.5,87.7L90.8,80.8L93.0,73.9L95.2,66.8L97.5,59.9L99.7,53.5L101.9,48.3L104.2,45.9L106.4,112.4L108.7,122.9L110.9,124.9L113.1,124.2L115.4,122.1L117.6,119.2L119.8,115.7L122.1,111.6L124.3,107.2L126.5,102.4L128.8,97.4L131.0,92.1L133.3,86.7L135.5,81.3L137.7,76.0L140.0,71.3L142.2,67.4L144.4,65.1L146.7,66.3L148.9,76.3L151.2,96.8L153.4,107.6L155.6,111.9L157.9,113.1L160.1,112.8L162.4,111.3L164.6,109.1L166.8,106.4L169.1,103.2L171.3,99.7L173.5,96.0L175.8,92.2L178.0,88.4L180.2,84.8L182.5,81.7L184.7,79.3L187.0,78.1L189.2,78.8L191.4,82.0L193.7,88.0L195.9,94.8L198.2,100.2L200.4,103.5L202.6,105.2L204.9,105.6L207.1,105.1L209.3,103.8L211.6,102.1L213.8,100.1L216.0,97.7L218.3,95.3L220.5,92.8L222.8,90.5L225.0,88.4L227.2,86.8L229.5,85.9L231.7,85.8L234.0,86.8L236.2,88.9L238.4,91.7L240.7,94.7L242.9,97.3L245.1,99.3L247.4,100.5L249.6,100.9L251.8,100.8L254.1,100.2L256.3,99.2L258.6,97.9L260.8,96.4L263.0,94.9L265.3,93.4L267.5,92.1L269.8,90.9L272.0,90.2L274.2,89.8L276.5,90.0L278.7,90.7L280.9,91.8L283.2,93.2L285.4,94.7L287.6,96.1L289.9,97.2L292.1,97.9L294.4,98.2L296.6,98.2L298.8,97.9L301.1,97.3L303.3,96.5L305.6,95.7L307.8,94.8L310.0,93.9L312.3,93.1L314.5,92.6L316.7,92.2L319.0,92.0L321.2,92.2L323.4,92.6L325.7,93.2L327.9,94.0L330.2,94.8L332.4,95.5L334.6,96.0L336.9,96.4L339.1,96.6L341.3,96.7L343.6,96.5L345.8,96.2L348.1,95.7L350.3,95.2L352.5,94.7L354.8,94.2L357.0,93.8L359.2,93.5L361.5,93.3L363.7,93.3L366.0,93.4L368.2,93.6L370.4,93.9L372.7,94.3L374.9,94.8L377.2,95.2L379.4,95.5L381.6,95.7L383.9,95.8L386.1,95.8L388.3,95.7L390.6,95.5L392.8,95.3L395.1,95.0L397.3,94.7L399.5,94.4L401.8,94.2L404.0,94.0"/>
         <text class="axisTitle" x="225" y="228" text-anchor="middle">Time (h)</text>
       </svg>
-      <figcaption>Calculated with this model. Oversize milled to 600 µm (orange) settles.
-      Milled to 450 µm (blue) it makes too many nuclei at once: the surface jumps, growth
-      stalls, product stops and the cycle starts again.</figcaption>
+      <figcaption>Median size of the bed with screens and mill, calculated with this model. With oversize milled to 600 µm (orange) the oscillation decays. With 450 µm (blue) it persists.</figcaption>
     </figure>
-    <p class="see">Compare <b>Continuous, screen and mill</b> with <b>Screen and mill,
-    oscillating</b>, and change the mill size on the <b>Outlet</b> tab.</p>
+    <p class="see">The designs <b>Continuous, screen and mill</b> and <b>Screen and mill, oscillating</b> differ in the milled size.</p>
 
     <h3>Chambers and weirs</h3>
-    <p>A horizontal granulator is a row of fluidized chambers. Each has its own air, spray and
-    size distribution, so one can spray and the last one cool. Particles stay different
-    lengths of time in a single mixed bed. A row of beds narrows that spread.</p>
-    <p>Solids move on as a liquid would. Over an <b>overflow</b> weir they spill once the bed
-    stands above the crest, so the crest sets the bed level. Through an <b>underflow</b> gap
-    they flow towards the lower pressure at the distributor, so the gap evens out the bed
-    weights. The last chamber needs an overflow weir.</p>
-    <p>The weir formulas are those for water. They have not been fitted to fluidized solids.</p>
-    <p class="see">Run one of the <b>Three chambers</b> designs, then click a chamber in the
-    drawing to see its distribution and profiles.</p>
+    <p>A horizontal granulator is a row of fluidized chambers of common width <math><mrow><msub><mi>b</mi><mtext>w</mtext></msub></mrow></math> (m). Each chamber has its own
+    gas, spray and size distribution and obeys the balances above. The row narrows the residence time distribution of a
+    single mixed bed and allows a last chamber without spray to cool the product. The initial bed mass and the
+    wall conductance <math><mrow><mi>U</mi><mi>A</mi></mrow></math> are divided among the chambers in proportion to their length. External nuclei enter the first chamber.</p>
+    <p>The solids flow between chambers like a liquid. Over an <b>overflow weir</b> the flow (kg/s) is</p>
+    <div class="eq"><math display="block"><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>of</mtext></msub><mo>=</mo><mfrac><mrow><mn>2</mn></mrow><mrow><mn>3</mn></mrow></mfrac><msub><mi>C</mi><mtext>w</mtext></msub><msub><mi>ρ</mi><mtext>p</mtext></msub><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ε</mi><mo form="postfix" stretchy="false">)</mo><msub><mi>b</mi><mtext>w</mtext></msub><msqrt><mrow><mn>2</mn><mi>g</mi></mrow></msqrt><mspace width="0.17em"></mspace><mo form="prefix" stretchy="false">(</mo><mi>h</mi><mo>−</mo><msub><mi>h</mi><mtext>w</mtext></msub><msup><mo form="postfix" stretchy="false">)</mo><mrow><mn>3</mn><mo>/</mo><mn>2</mn></mrow></msup><mspace width="1.8em"></mspace><mo form="prefix" stretchy="false">(</mo><mi>h</mi><mo>&gt;</mo><msub><mi>h</mi><mtext>w</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(16)</span></div>
+    <p>where <math><mrow><msub><mi>h</mi><mtext>w</mtext></msub></mrow></math> is the height of the crest (m) and <math><mrow><msub><mi>C</mi><mtext>w</mtext></msub></mrow></math> the discharge coefficient. Through the gap of height
+    <math><mrow><msub><mi>s</mi><mtext>w</mtext></msub></mrow></math> (m) below an <b>underflow weir</b> it is</p>
+    <div class="eq"><math display="block"><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>uf</mtext></msub><mo>=</mo><msub><mi>C</mi><mtext>w</mtext></msub><msub><mi>b</mi><mtext>w</mtext></msub><msub><mi>s</mi><mtext>w</mtext></msub><msqrt><mrow><mn>2</mn><msub><mi>ρ</mi><mtext>b</mtext></msub><mspace width="0.17em"></mspace><mi>Δ</mi><mi>p</mi></mrow></msqrt></mrow></math><span>(17)</span></div>
+    <p>driven by the difference <math><mrow><mi>Δ</mi><mi>p</mi></mrow></math> (Pa) in bed weight per area between the two chambers, towards the smaller weight. An
+    overflow weir thus sets the level of its chamber, and a gap equalizes the weights per area. The last chamber needs an overflow
+    weir, because a gap holds back no solids.</p>
+    <p>The coefficient sets the head <math><mrow><mi>h</mi><mo>−</mo><msub><mi>h</mi><mtext>w</mtext></msub></mrow></math> or the difference <math><mrow><mi>Δ</mi><mi>p</mi></mrow></math> that a given throughput requires. For the
+    throughputs of the example designs the head over an overflow weir is of the order of 1&nbsp;mm, so the hold-up depends mainly on the
+    crest height and on the bed expansion.</p>
+    <p class="see">Selecting a chamber in the drawing shows its size distribution and profiles.</p>
 
-    <h3>Numerical solution</h3>
-    <p>The size axis is cut into classes and the bed height into compartments of equal mass.
-    In each step the solver:</p>
+    <h3>Numerical method</h3>
+    <p>The size axis is divided into classes, 200 up to 2&nbsp;mm by default, and the bed height into compartments, 8 by
+    default. Each time step</p>
     <ol>
-      <li>advances water and temperature of every compartment with an implicit method, since
-      a film dries in seconds while the bed warms over minutes,</li>
-      <li>moves particles to larger classes with a third-order limited scheme that does not
-      overshoot at steep fronts,</li>
-      <li>adds nuclei, withdraws product and returns milled material.</li>
+      <li>integrates Eqs. (3) and (4) over the bed height with the implicit Euler method, in steps of at most 30&nbsp;s,</li>
+      <li>moves particles to larger classes by Eq. (1) with a third-order upwind scheme, limited so that it does not
+      oscillate at steep fronts, and</li>
+      <li>adds nuclei and withdraws product.</li>
     </ol>
-    <p>The growth step is short enough that particles cross at most 0.4 of a class. The growth
-    rate is set so that the mass gained on the grid equals the mass sprayed, which closes the
-    solids balance on any grid.</p>
-    <p class="see">Balances show that nothing was lost in the arithmetic. They do not show
-    that the grid is fine enough. Repeat a run with more <b>Size classes</b> or
-    <b>Compartments</b> on the <b>Solver</b> tab and see whether the results still change.</p>
+    <p>Particles cross at most 0.4 of a class per step. The growth rate is scaled so that the mass gained on the grid equals the
+    deposited mass. The solids balance is therefore closed on any grid.</p>
+    <p>In a row of chambers the solids are exchanged over the weirs at least once a minute. The exchange step is implicit (backward Euler): the
+    flows of Eqs. (16) and (17) are evaluated with the bed levels at the end of the step, for all weirs together. A steady
+    throughput then gives the head required by the weir law, whatever the length of the exchange step.</p>
+    <p class="see"><b>Balances</b> in the run monitor confirm conservation, not accuracy. To judge accuracy, repeat a run with more
+    <b>Size classes</b> and <b>Compartments</b>.</p>
 
-    <h3>Assumptions and limits</h3>
-    <p>The model has not been compared with experiments. Parts of it, among them the constants
-    of the impingement efficiency, were selected for demonstration and still need
-    checking against the originals. Use the results to compare settings and learn trends. Do
-    not size equipment from them.</p>
+    <h3>Limits of validity</h3>
+    <p>The model has not been compared with experiments. The constants of the impingement efficiency were selected for
+    demonstration and have not been checked against the original source, and the weir equations are those of liquids. The
+    model is suited to comparing settings, not to sizing equipment.</p>
     <table class="limits">
-      <thead><tr><th scope="col">The model assumes</th><th scope="col">What that means</th></tr></thead>
+      <thead><tr><th scope="col">Assumption</th><th scope="col">Consequence</th></tr></thead>
       <tbody>
-        <tr><td>Growth by layering only</td><td>No agglomeration, attrition or breakage in the bed, even when it is flooded.</td></tr>
-        <tr><td>One size distribution over the height</td><td>No segregation of coarse and fine particles.</td></tr>
-        <tr><td>Bed resolved over height only</td><td>The wetting next to the nozzle is averaged over the cross-section, so local lumping is underrated.</td></tr>
-        <tr><td>Drops stick when they hit</td><td>No drying in flight beyond the overspray you enter, no rebound.</td></tr>
-        <tr><td>Fines stay in the bed</td><td>Dust comes from the spray only. Gas that could carry out particles raises a warning.</td></tr>
-        <tr><td>Free water only</td><td>The solids bind no moisture and dry at a constant rate.</td></tr>
-        <tr><td>One particle density</td><td>No porosity of the layer, and cores and coating weigh the same.</td></tr>
-        <tr><td>Weirs behave as for a liquid</td><td>All sizes pass alike. Hold-up above a crest is indicative.</td></tr>
+    <tr><td>Growth by layering only</td><td>Agglomeration, attrition and breakage are absent, also in a flooded bed.</td></tr>
+    <tr><td>Deposition in proportion to surface</td><td>All particles of a size grow equally. The spread caused by unequal passes through the spray is missing.</td></tr>
+    <tr><td>One size distribution over the height</td><td>Coarse and fine particles do not segregate.</td></tr>
+    <tr><td>Uniform cross-section</td><td>Wetting near the nozzle is averaged, so local overwetting is underestimated.</td></tr>
+    <tr><td>Every impact deposits the drop</td><td>Rebound is neglected. Drying in flight enters only through the overspray share.</td></tr>
+    <tr><td>Particles stay in the bed</td><td>Entrainment raises a warning only. Dust comes from the spray alone.</td></tr>
+    <tr><td>Free surface water</td><td>There is no equilibrium loading and no falling-rate period.</td></tr>
+    <tr><td>One particle density</td><td>Core and layer have the same density. The porosity of the layer is not calculated.</td></tr>
+    <tr><td>Solids flow like a liquid</td><td>All sizes pass a weir alike. The head over a weir is an estimate.</td></tr>
       </tbody>
     </table>
-    <p>The full equations and their sources are in <code>docs/granulator-theory.md</code> of the
-    project.</p>
+    <p>The derivations and sources are in the theory guide, <code>docs/granulator-theory.md</code>.</p>
   </article>
   </div>
 </dialog>

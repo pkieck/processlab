@@ -106,7 +106,7 @@ const METRICS = {
   bed_temp:["Bed temperature (°C)"], outlet_humidity:["Outlet humidity (kg/kg)"],
   outlet_rh:["Outlet relative humidity"], wetting:["Degree of wetting, mean"], wetting_max:["Degree of wetting, spray zone"],
   spray_dust:["Spray share lost as dust"],
-  moisture:["Bed moisture (kg/kg)"], evaporation:["Evaporation (kg/h)"],
+  moisture:["Bed water loading (kg/kg dry)"], evaporation:["Evaporation (kg/h)"],
   voidage:["Bed voidage"], bed_height:["Bed height (m)"], pressure_drop:["Bed pressure drop (Pa)"]
 };
 const CHARTS = ["d50","product_rate","bed_temp"];

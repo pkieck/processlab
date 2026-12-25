@@ -15,11 +15,10 @@ The model has two coupled parts:
 - a **spray deposition profile** from a top or bottom nozzle, after the jet model of
   Grünewald, Dinkova and Kind (2007) with the collection efficiency of a wet scrubber.
 
-The equations below were written from the published model structure, not checked line by
-line against the papers of Heinrich and co-workers, which were not available while writing.
-The deposition equation is taken from Grünewald et al. (2007). The constants of the
-collection efficiency of Löffler (1988) were selected for demonstration and need checking.
-Treat the constants and the reductions listed under [Limits](#limits) as a first version.
+The equations below follow the published model structure. The deposition equation is taken
+from Grünewald et al. (2007), its constants are attributed to Löffler (1988). The
+[references](#references) state what has not been checked. Treat the constants and the
+reductions listed under [Limits](#limits) as a first version.
 
 ## Run
 
@@ -250,7 +249,9 @@ overflow weir holds the bed at its crest. A gap levels the bed weights of the tw
 chambers and lets solids flow either way. The last chamber needs an overflow weir. Its
 stream is the product (`discharge: "weir"`), or it is screened, with fines and milled
 oversize returned to the first chamber (`"screen-mill"`). Chambers exchange solids every
-60 s or less.
+60 s or less. The exchange solves all weirs together for the levels at its end, so the
+levels follow the weir laws and `weir_coefficient`, not the exchange step. `wall_loss`
+is shared between the chambers by their length.
 
 The dashboard draws the row from the side, with bed levels, weirs and nozzles. Click a
 chamber or use the selector to show its size distribution, profiles and histories.
@@ -339,22 +340,39 @@ the first argument to test the hosted copy.
 
 ## References
 
-- S. Heinrich, M. Peglow, M. Ihlow, M. Henneberg, L. Mörl, Analysis of the start-up process
-  in continuous fluidized bed spray granulation by population balance modelling,
-  Chem. Eng. Sci. 57 (2002) 4369–4390, [doi](https://doi.org/10.1016/S0009-2509(02)00352-4).
-- S. Heinrich, L. Mörl, Fluidized bed spray granulation: a new model for the description of
-  particle wetting and of temperature and concentration distribution, Chem. Eng. Process.
-  38 (1999) 635–663, [doi](https://doi.org/10.1016/S0255-2701(99)00065-3).
-- G. Grünewald, A. Dinkova, M. Kind, Fluidized bed spray granulation: from process
-  understanding to modeling of nucleation and dust integration, ECCE-6, Copenhagen, 2007.
-- F. Löffler, Staubabscheiden, Thieme, 1988.
-- D. R. M. Jones, J. F. Davidson, The flow of particles from a fluidised bed through an
-  orifice, Rheol. Acta 4 (1965) 180–192.
-- R. Radichkov, T. Müller, A. Kienle, S. Heinrich, M. Peglow, L. Mörl, A numerical
-  bifurcation analysis of continuous fluidized bed spray granulation with external product
-  classification, Chem. Eng. Process. 45 (2006) 826–837.
+- S. Heinrich, M. Peglow, M. Ihlow, M. Henneberg, L. Mörl, Analysis of the start-up process in
+  continuous fluidized bed spray granulation by population balance modelling, Chem. Eng. Sci. 57
+  (2002) 4369–4390.
+  doi:[10.1016/S0009-2509(02)00352-4](https://doi.org/10.1016/S0009-2509(02)00352-4). The model
+  follows its structure; the equations were not checked against its text.
+- S. Heinrich, L. Mörl, Fluidized bed spray granulation – A new model for the description of
+  particle wetting and of temperature and concentration distribution, Chem. Eng. Process. 38
+  (1999) 635–663.
+  doi:[10.1016/S0255-2701(99)00065-3](https://doi.org/10.1016/S0255-2701(99)00065-3). The model
+  follows its structure; the equations were not checked against its text.
+- G. Grünewald, A. Dinkova, M. Kind, Fluidized bed spray granulation – From process
+  understanding to modeling of nucleation and dust integration, Proceedings of the European
+  Congress of Chemical Engineering (ECCE-6), Copenhagen, 16–20 September 2007,
+  [full text](https://skoge.folk.ntnu.no/prost/proceedings/ecce6_sep07/upload/2824.pdf).
+- F. Löffler, Staubabscheiden, Thieme, Stuttgart (1988). ISBN 3-13-712201-5. The book was not
+  consulted; the [theory guide](granulator-theory.md#12-references) states which constants of
+  the collection efficiency are confirmed.
+- D. R. M. Jones, J. F. Davidson, The flow of particles from a fluidised bed through an orifice,
+  Rheol. Acta 4 (1965) 180–192. doi:[10.1007/BF01969254](https://doi.org/10.1007/BF01969254).
+  Only the abstract was consulted.
+- R. Radichkov, T. Müller, A. Kienle, S. Heinrich, M. Peglow, L. Mörl, A numerical bifurcation
+  analysis of continuous fluidized bed spray granulation with external product classification,
+  Chem. Eng. Process. 45 (2006) 826–837.
+  doi:[10.1016/j.cep.2006.02.003](https://doi.org/10.1016/j.cep.2006.02.003).
 - V. Gnielinski, Wärme- und Stoffübertragung in Festbetten, Chem.-Ing.-Tech. 52 (1980) 228–236.
-- B. Koren, A robust upwind discretization method for advection, diffusion and source
-  terms, in: Numerical Methods for Advection–Diffusion Problems, Vieweg, 1993.
-- C. Y. Wen, Y. H. Yu, AIChE J. 12 (1966) 610–612. A. Haider, O. Levenspiel, Powder
-  Technol. 58 (1989) 63–70.
+  doi:[10.1002/cite.330520306](https://doi.org/10.1002/cite.330520306).
+- B. Koren, A robust upwind discretization method for advection, diffusion and source terms, in:
+  C. B. Vreugdenhil, B. Koren (Eds.), Numerical Methods for Advection–Diffusion Problems, Notes
+  on Numerical Fluid Mechanics 45, Vieweg, Braunschweig (1993) 117–138,
+  [full text](https://ir.cwi.nl/pub/2269).
+- C. Y. Wen, Y. H. Yu, A generalized method for predicting the minimum fluidization velocity,
+  AIChE J. 12 (1966) 610–612.
+  doi:[10.1002/aic.690120343](https://doi.org/10.1002/aic.690120343).
+- A. Haider, O. Levenspiel, Drag coefficient and terminal velocity of spherical and nonspherical
+  particles, Powder Technol. 58 (1989) 63–70.
+  doi:[10.1016/0032-5910(89)80008-7](https://doi.org/10.1016/0032-5910(89)80008-7).

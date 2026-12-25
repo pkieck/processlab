@@ -75,11 +75,6 @@
     </div>
     <div id="costs" hidden></div>
   </div>
-  <div class="actions">
-    <p id="storageWarning" role="status" hidden></p>
-    <p id="message" role="alert" hidden></p>
-    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
-  </div>
 </section>
 <section id="results">
   <div class="bar"><h2>Chamber</h2></div>
@@ -201,6 +196,11 @@
 </section>
 <section id="monitor">
   <div class="bar"><h2>Run monitor</h2><span id="status" role="status">Ready</span></div>
+  <div class="actions">
+    <p id="storageWarning" role="status" hidden></p>
+    <p id="message" role="alert" hidden></p>
+    <button id="run" class="primary">▶ &nbsp; Run simulation</button>
+  </div>
   <div id="progress" hidden>
     <div class="row"><span id="percent"></span><span id="elapsed"></span></div>
     <progress id="done" aria-label="Simulation progress"></progress>
@@ -229,143 +229,139 @@
 </main>
 <footer>Axisymmetric Navier–Stokes · Pressure projection · Single droplet size · <span id="thermal">Adiabatic walls</span></footer>
 <dialog id="theory" aria-labelledby="theoryTitle">
-  <div class="bar"><h2 id="theoryTitle">Theory primer</h2><button class="plain" id="closeTheory">Close</button></div>
+  <div class="bar"><h2 id="theoryTitle">Theory</h2><button class="plain" id="closeTheory">Close</button></div>
   <div class="primer">
   <nav id="topics" aria-label="Theory topics"></nav>
   <article>
-    <h3>How a spray dryer works</h3>
-    <p>A nozzle breaks liquid feed into fine droplets inside a stream of hot gas. Water evaporates
-    from each droplet and leaves its dissolved or suspended solids behind as a powder particle.
-    Small droplets dry quickly because they expose a large surface. One litre of feed split into
-    100 µm droplets has 60 m² of it.</p>
-    <p>Two times decide the result: how long a droplet needs to dry, and how long it stays in the
-    chamber. The gas flow sets the second, so this simulation solves for the gas and the spray
-    together. It follows both in time on a slice from the axis to the wall and assumes that
-    nothing varies around the axis.</p>
+    <h3>Scope and variables</h3>
+    <p>A spray dryer disperses a liquid feed into hot gas, evaporates its water and leaves the solids
+    as powder. The water loading of the product depends on two times: the drying time of a droplet
+    and its residence time in the chamber. The gas flow determines the residence time, and the spray
+    changes the gas flow by drag, cooling and added vapour. The model therefore solves the balances
+    of gas and spray together.</p>
+    <p>Both phases are treated as continua in the cylindrical coordinates <math><mrow><mi>z</mi></mrow></math> (downwards) and <math><mrow><mi>r</mi></mrow></math>&#8288;.
+    Nothing varies around the axis, but both phases may have a tangential velocity (swirl). In each
+    cell the gas has one velocity <math><mrow><mi>𝐮</mi></mrow></math> (m/s), pressure <math><mrow><mi>p</mi></mrow></math> (Pa), temperature <math><mrow><mi>T</mi></mrow></math> (°C) and humidity
+    <math><mrow><mi>Y</mi></mrow></math> (kg vapour per kg dry air). The droplets in a cell share one velocity <math><mrow><mi>𝐯</mi></mrow></math> (m/s),
+    temperature <math><mrow><msub><mi>T</mi><mtext>p</mtext></msub></mrow></math> (°C), diameter <math><mrow><mi>d</mi></mrow></math> (m) and water loading <math><mrow><mi>X</mi></mrow></math> (kg water per kg dry solids).</p>
+    <p>Numbers below refer to the default case: 0.45&nbsp;kg/s of dry air at 165&nbsp;°C with
+    <math><mrow><mi>Y</mi></mrow></math> = 0.008, and 0.01&nbsp;kg/s of feed with 32&nbsp;% solids, for which <math><mrow><mi>X</mi></mrow></math> = 2.1. Droplets of 100&nbsp;µm
+    leave the nozzle at 8&nbsp;m/s where a 250&nbsp;mm air pipe opens towards a barrel 1&nbsp;m wide.</p>
 
-    <h3>Gas flow</h3>
-    <p>The gas conserves mass and momentum. It is an ideal gas at ambient pressure, so its
-    density <i>ρ</i> follows from the local temperature and humidity: 0.80 kg/m³ for the
-    inlet air at 165 °C and 1.2 kg/m³ at 20 °C. With velocity <b>u</b>, pressure <i>p</i> and
-    viscosity <i>μ</i>, the equations are</p>
-    <math display="block"><mrow>
-      <mfrac><mrow><mo>∂</mo><mi>ρ</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
-      <mo>+</mo><mo>∇</mo><mo>⋅</mo><mrow><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>𝐮</mi><mo form="postfix" stretchy="false">)</mo></mrow><mo>=</mo><msub><mover><mi>m</mi><mo>˙</mo></mover><mtext>vapour</mtext></msub>
-    </mrow></math>
-    <math display="block"><mrow>
-      <mi>ρ</mi><mrow><mo>[</mo><mfrac><mrow><mo>∂</mo><mi>𝐮</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
-      <mo>+</mo><mo form="prefix" stretchy="false">(</mo><mi>𝐮</mi><mo>⋅</mo><mo>∇</mo><mo form="postfix" stretchy="false">)</mo><mi>𝐮</mi><mo>]</mo></mrow>
-      <mo>=</mo><mo form="prefix">−</mo><mo>∇</mo><mi>p</mi>
-      <mo>+</mo><mo>∇</mo><mo>⋅</mo><mrow><mo>[</mo><mi>μ</mi><mrow><mo form="prefix" stretchy="false">(</mo><mo>∇</mo><mi>𝐮</mi><mo>+</mo><mo>∇</mo><msup><mi>𝐮</mi><mi>T</mi></msup><mo form="postfix" stretchy="false">)</mo></mrow><mo>]</mo></mrow>
-      <mo>+</mo><mrow><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mo>−</mo><msub><mi>ρ</mi><mtext>in</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow><mi>𝐠</mi>
-      <mo>+</mo><msub><mi>𝐟</mi><mtext>spray</mtext></msub>
-    </mrow></math>
-    <p>Gas that the spray cools becomes denser. It takes less room, so the flow slows down,
-    and it sinks through the lighter gas around it. The pressure shown leaves out the weight
-    of the inlet gas.</p>
-    <p>The last term is the push from the spray. Droplets drag gas along with them, and the gas
-    slows the droplets by the same amount of momentum.</p>
-    <p><b>Swirl.</b> Rotating gas is thrown outwards with acceleration
-    <math><mrow><msubsup><mi>u</mi><mi>θ</mi><mn>2</mn></msubsup><mo>/</mo><mi>r</mi></mrow></math>.
-    Pressure therefore falls towards the axis. Strong swirl can pull gas back up the center.</p>
-    <p><b>Recirculation.</b> A fast jet entrains the gas around it. In a closed chamber that gas
-    has to be replaced from below, so it flows upwards near the wall. Droplets caught there stay
-    longer and meet cooler, wetter gas.</p>
-    <p class="see">Above the chamber, pick the gas <b>Velocity</b>, axial or swirl, and turn on
-    <b>Gas flow</b>. The monitor reports <b>Upward flow by volume</b>.</p>
+    <h3>Balances of the gas</h3>
+    <p>The gas is ideal humid air at the constant pressure <math><mrow><msub><mi>p</mi><mn>0</mn></msub></mrow></math> = 101,325&nbsp;Pa. Its density <math><mrow><mi>ρ</mi></mrow></math> (kg/m³)
+    follows from temperature and humidity,</p>
+    <div class="eq"><math display="block"><mrow><mi>ρ</mi><mo>=</mo><mfrac><mrow><msub><mi>p</mi><mn>0</mn></msub><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>Y</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><msub><mi>R</mi><mtext>a</mtext></msub><msub><mi>T</mi><mtext>abs</mtext></msub><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>Y</mi><mo>/</mo><mn>0.622</mn><mo form="postfix" stretchy="false">)</mo></mrow></mfrac></mrow></math><span>(1)</span></div>
+    <p>with the gas constant of dry air <math><mrow><msub><mi>R</mi><mtext>a</mtext></msub></mrow></math> = 287&nbsp;J/(kg&nbsp;K) and the absolute temperature
+    <math><mrow><msub><mi>T</mi><mtext>abs</mtext></msub></mrow></math> (K). It is 0.80&nbsp;kg/m³ at the inlet and 1.20&nbsp;kg/m³ at 20&nbsp;°C. The balances of mass and
+    momentum are</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mi>ρ</mi></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>𝐮</mi><mo form="postfix" stretchy="false">)</mo><mo>=</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>v</mtext></msub></mrow></math><span>(2)</span></div>
+    <div class="eq"><math display="block"><mrow><mi>ρ</mi><mrow><mo>[</mo><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mi>𝐮</mi></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo form="prefix" stretchy="false">(</mo><mi>𝐮</mi><mo>⋅</mo><mo>∇</mo><mo form="postfix" stretchy="false">)</mo><mi>𝐮</mi><mo>]</mo></mrow><mo>=</mo><mo form="prefix">−</mo><mo>∇</mo><mi>p</mi><mo>+</mo><mo>∇</mo><mo>⋅</mo><mrow><mo>[</mo><mo form="prefix" stretchy="false">(</mo><mi>μ</mi><mo>+</mo><msub><mi>μ</mi><mtext>t</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo form="prefix" stretchy="false">(</mo><mo>∇</mo><mi>𝐮</mi><mo>+</mo><mo>∇</mo><msup><mi>𝐮</mi><mtext>T</mtext></msup><mo form="postfix" stretchy="false">)</mo><mo>]</mo></mrow><mo>+</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mo>−</mo><msub><mi>ρ</mi><mtext>in</mtext></msub><mo form="postfix" stretchy="false">)</mo><mi>𝐠</mi><mo>+</mo><msub><mi>𝐟</mi><mtext>p</mtext></msub></mrow></math><span>(3)</span></div>
+    <p>where <math><mrow><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>v</mtext></msub></mrow></math> is the evaporation per chamber volume (kg/(m³&nbsp;s)), <math><mrow><mi>μ</mi></mrow></math> and <math><mrow><msub><mi>μ</mi><mtext>t</mtext></msub></mrow></math> the
+    molecular and the eddy viscosity (Pa&nbsp;s), <math><mrow><mi>𝐠</mi></mrow></math> gravity (m/s²) and <math><mrow><msub><mi>𝐟</mi><mtext>p</mtext></msub></mrow></math> the force of the
+    droplets on the gas per volume (N/m³), including the momentum that the vapour brings from the
+    droplets. The pressure <math><mrow><mi>p</mi></mrow></math> is counted from the outlet and excludes the hydrostatic pressure of a
+    column of inlet gas, whose density is <math><mrow><msub><mi>ρ</mi><mtext>in</mtext></msub></mrow></math>&#8288;. Gas denser than the inlet gas therefore sinks.</p>
+    <p>The vapour mass fraction <math><mrow><mi>y</mi><mo>=</mo><mi>Y</mi><mo>/</mo><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>Y</mi><mo form="postfix" stretchy="false">)</mo></mrow></math> and the sensible enthalpy <math><mrow><mi>h</mi></mrow></math> (J per kg of gas) are
+    carried with the flow and mixed by turbulence:</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>y</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>𝐮</mi><mi>y</mi><mo form="postfix" stretchy="false">)</mo><mo>=</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><msub><mi>D</mi><mtext>t</mtext></msub><mo>∇</mo><mi>y</mi><mo form="postfix" stretchy="false">)</mo><mo>+</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>v</mtext></msub></mrow></math><span>(4)</span></div>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>h</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>𝐮</mi><mi>h</mi><mo form="postfix" stretchy="false">)</mo><mo>=</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><msub><mi>D</mi><mtext>t</mtext></msub><mo>∇</mo><mi>h</mi><mo form="postfix" stretchy="false">)</mo><mo>−</mo><mover><mrow><mi>q</mi></mrow><mo>˙</mo></mover><mo>+</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>v</mtext></msub><msub><mi>c</mi><mtext>v</mtext></msub><msub><mi>T</mi><mtext>p</mtext></msub><mo>,</mo><mspace width="1.8em"></mspace><mi>h</mi><mo>=</mo><mfrac><mrow><msub><mi>c</mi><mtext>a</mtext></msub><mo>+</mo><msub><mi>c</mi><mtext>v</mtext></msub><mi>Y</mi></mrow><mrow><mn>1</mn><mo>+</mo><mi>Y</mi></mrow></mfrac><mi>T</mi></mrow></math><span>(5)</span></div>
+    <p>Here <math><mrow><msub><mi>D</mi><mtext>t</mtext></msub><mo>=</mo><msub><mi>μ</mi><mtext>t</mtext></msub><mo>/</mo><mo form="prefix" stretchy="false">(</mo><mn>0.85</mn><mspace width="0.17em"></mspace><mi>ρ</mi><mo form="postfix" stretchy="false">)</mo></mrow></math> is the eddy diffusivity (m²/s), <math><mrow><mover><mrow><mi>q</mi></mrow><mo>˙</mo></mover></mrow></math> the heat passing to
+    the droplets per volume (W/m³), and <math><mrow><msub><mi>c</mi><mtext>a</mtext></msub></mrow></math> = 1005 and <math><mrow><msub><mi>c</mi><mtext>v</mtext></msub></mrow></math> = 1860&nbsp;J/(kg&nbsp;K) are the heat
+    capacities of dry air and vapour. The latent heat is taken from the droplets, Eq. (13).
+    Molecular conduction and diffusion within the gas and viscous heating are neglected. The gas is at
+    rest at the walls and loses the heat flux <math><mrow><mi>U</mi><mo form="prefix" stretchy="false">(</mo><mi>T</mi><mo>−</mo><msub><mi>T</mi><mtext>amb</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></math> (W/m²) to them. The heat transfer
+    coefficient <math><mrow><mi>U</mi></mrow></math> is zero in the default case.</p>
+    <p>Two features of the flow follow from Eq. (3). Rotation at the tangential velocity <math><mrow><msub><mi>u</mi><mi>θ</mi></msub></mrow></math> requires
+    a radial pressure gradient of about <math><mrow><mi>ρ</mi><msubsup><mi>u</mi><mi>θ</mi><mn>2</mn></msubsup><mo>/</mo><mi>r</mi></mrow></math>&#8288;, so the pressure is lowest on the axis, and strong swirl
+    can draw gas back along it. A jet entrains the gas around it. In a closed chamber this gas is
+    replaced from below, which gives upward flow near the wall.</p>
+    <p class="see">The gas fields are listed above the chamber. The run monitor reports <b>Upward flow by
+    volume</b>, the share of the chamber with upward gas velocity.</p>
 
     <h3>Turbulence</h3>
-    <p>The Reynolds number <math><mrow><mi>Re</mi><mo>=</mo><mi>U</mi><mi>D</mi><mo>/</mo><mi>ν</mi></mrow></math>
-    compares inertia with viscosity. Pipe flow is usually turbulent above about 4000. The default
-    chamber has a mean speed of 0.57 m/s across 1&nbsp;m, which gives Re ≈ 23,000. Its starting
-    case nevertheless uses the laminar gas model, which leaves out turbulent mixing. Use
-    <b>k–ε</b> when mixing matters.</p>
-    <p>The k–ε model does not resolve individual eddies. It transports their kinetic energy
-    <i>k</i> and its dissipation rate <i>ε</i>, then represents their mixing as an added
-    viscosity:</p>
-    <math display="block"><mrow><msub><mi>ν</mi><mi>t</mi></msub><mo>=</mo><mn>0.09</mn><mfrac><msup><mi>k</mi><mn>2</mn></msup><mi>ε</mi></mfrac></mrow></math>
-    <p>Heat and vapour mix with diffusivity
-    <math><mrow><msub><mi>ν</mi><mi>t</mi></msub><mo>/</mo><mn>0.85</mn></mrow></math>. Eddies also
-    spread the droplets. Heavy droplets respond too slowly to follow every eddy and spread less.</p>
-    <p class="see">Choose the model under <b>Solver → Turbulence</b>, then compare
-    the gas <b>Eddy viscosity</b> and the particle <b>Loading</b>.</p>
+    <p>The Reynolds number <math><mrow><mi>Re</mi><mo>=</mo><mi>ρ</mi><mi>u</mi><msub><mi>D</mi><mtext>c</mtext></msub><mo>/</mo><mi>μ</mi></mrow></math>&#8288;, with the mean velocity <math><mrow><mi>u</mi></mrow></math> and the diameter <math><mrow><msub><mi>D</mi><mtext>c</mtext></msub></mrow></math> of the duct, is 95,000 in the
+    default inlet pipe (11.5&nbsp;m/s) and 24,000 in the barrel (0.72&nbsp;m/s). Both flows are turbulent. The
+    <math><mrow><mi>k</mi></mrow></math>–<math><mrow><mi>ε</mi></mrow></math> model represents the mixing by eddies as an additional viscosity,</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>μ</mi><mtext>t</mtext></msub><mo>=</mo><mn>0.09</mn><mspace width="0.17em"></mspace><mi>ρ</mi><mfrac><mrow><msup><mi>k</mi><mn>2</mn></msup></mrow><mrow><mi>ε</mi></mrow></mfrac></mrow></math><span>(6)</span></div>
+    <p>which follows from the kinetic energy <math><mrow><mi>k</mi></mrow></math> (m²/s²) of the fluctuations and its dissipation rate
+    <math><mrow><mi>ε</mi></mrow></math> (m²/s³). Each has a transport equation:</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>k</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>𝐮</mi><mi>k</mi><mo form="postfix" stretchy="false">)</mo><mo>=</mo><mo>∇</mo><mo>⋅</mo><mrow><mo>[</mo><mo form="prefix" stretchy="false">(</mo><mi>μ</mi><mo>+</mo><msub><mi>μ</mi><mtext>t</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo>∇</mo><mi>k</mi><mo>]</mo></mrow><mo>+</mo><mi>P</mi><mo>−</mo><mi>ρ</mi><mi>ε</mi></mrow></math><span>(7)</span></div>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>ε</mi><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>ρ</mi><mi>𝐮</mi><mi>ε</mi><mo form="postfix" stretchy="false">)</mo><mo>=</mo><mo>∇</mo><mo>⋅</mo><mrow><mo>[</mo><mrow><mo>(</mo><mi>μ</mi><mo>+</mo><mfrac><mrow><msub><mi>μ</mi><mtext>t</mtext></msub></mrow><mrow><mn>1.3</mn></mrow></mfrac><mo>)</mo></mrow><mo>∇</mo><mi>ε</mi><mo>]</mo></mrow><mo>+</mo><mfrac><mrow><mi>ε</mi></mrow><mrow><mi>k</mi></mrow></mfrac><mo form="prefix" stretchy="false">(</mo><mn>1.44</mn><mspace width="0.17em"></mspace><mi>P</mi><mo>−</mo><mn>1.92</mn><mspace width="0.17em"></mspace><mi>ρ</mi><mi>ε</mi><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(8)</span></div>
+    <p>The production <math><mrow><mi>P</mi></mrow></math> (W/m³) is the work of the mean flow against the turbulent stresses, limited to
+    <math><mrow><mn>10</mn><mi>ρ</mi><mi>ε</mi></mrow></math>&#8288;. In the cell next to a wall, wall functions replace Eq. (8) and set the wall
+    shear stress, with the logarithmic law above <math><mrow><msup><mi>y</mi><mo>+</mo></msup></mrow></math> = 11.5. At the inlet, <math><mrow><mi>k</mi></mrow></math> and <math><mrow><mi>ε</mi></mrow></math> follow from the turbulence intensity and length scale
+    entered there.</p>
+    <p>The alternative setting, laminar flow, omits <math><mrow><msub><mi>μ</mi><mtext>t</mtext></msub></mrow></math>&#8288;. Heat and vapour are then carried by the mean
+    flow only, which underestimates mixing at these Reynolds numbers.</p>
+    <p class="see">The model is chosen under <b>Solver → Turbulence</b>.</p>
 
-    <h3>Droplet motion</h3>
-    <p>Drag pulls each droplet towards the local gas velocity while gravity pulls it down. For slow
-    flow around a sphere of diameter <i>d</i> and density
-    <math><msub><mi>ρ</mi><mi>p</mi></msub></math>, Stokes' law gives</p>
-    <math display="block"><mrow>
-      <mfrac><mrow><mi>d</mi><mi>𝐯</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac>
-      <mo>=</mo><mfrac><mrow><mi>𝐮</mi><mo>−</mo><mi>𝐯</mi></mrow><mi>τ</mi></mfrac><mo>+</mo><mi>𝐠</mi>
-      <mo>,</mo><mspace width="2em"></mspace>
-      <mi>τ</mi><mo>=</mo><mfrac><mrow><msub><mi>ρ</mi><mi>p</mi></msub><msup><mi>d</mi><mn>2</mn></msup></mrow><mrow><mn>18</mn><mi>μ</mi></mrow></mfrac>
-    </mrow></math>
-    <p>The response time <i>τ</i> is the time scale on which the gas and droplet velocities
-    equilibrate. Its square dependence on diameter makes droplet size the strongest control on the path.
-    A fast droplet feels more drag than Stokes' law gives. The model divides <i>τ</i> by</p>
-    <math display="block"><mrow>
-      <mn>1</mn><mo>+</mo><mfrac><msup><mi>Re</mi><mrow><mn>2</mn><mo>/</mo><mn>3</mn></mrow></msup><mn>6</mn></mfrac>
-    </mrow></math>
-    <p>where Re is the Reynolds number of the droplet from its speed relative to the gas. This
-    is the standard drag of a sphere up to Re = 1000. These values are
-    for the default feed in still gas at 165 °C, launched at 8 m/s:</p>
+    <h3>Motion of the droplets</h3>
+    <p>A droplet is accelerated by drag and gravity:</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mi mathvariant="normal">d</mi><mi>𝐯</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>F</mi><mfrac><mrow><mi>𝐮</mi><mo>−</mo><mi>𝐯</mi></mrow><mrow><mi>τ</mi></mrow></mfrac><mo>+</mo><mi>𝐠</mi><mo>,</mo><mspace width="1.8em"></mspace><mi>τ</mi><mo>=</mo><mfrac><mrow><msub><mi>ρ</mi><mtext>p</mtext></msub><msup><mi>d</mi><mn>2</mn></msup></mrow><mrow><mn>18</mn><mi>μ</mi></mrow></mfrac></mrow></math><span>(9)</span></div>
+    <p>The response time <math><mrow><mi>τ</mi></mrow></math> (s) is the time in which slow relative motion decays by the factor e. It rises
+    with the square of the diameter. <math><mrow><msub><mi>ρ</mi><mtext>p</mtext></msub></mrow></math> is the density of the droplet, 1110&nbsp;kg/m³ for the default
+    feed. The factor <math><mrow><mi>F</mi></mrow></math> corrects Stokes' law for the droplet Reynolds number
+    <math><mrow><msub><mi>Re</mi><mtext>p</mtext></msub><mo>=</mo><mi>ρ</mi><mo stretchy="false" lspace="0" rspace="0">|</mo><mi>𝐮</mi><mo>−</mo><mi>𝐯</mi><mo stretchy="false" lspace="0" rspace="0">|</mo><mi>d</mi><mo>/</mo><mi>μ</mi></mrow></math> (Schiller and Naumann):</p>
+    <div class="eq"><math display="block"><mrow><mi>F</mi><mo>=</mo><mn>1</mn><mo>+</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>6</mn></mrow></mfrac><msubsup><mi>Re</mi><mtext>p</mtext><mrow><mn>2</mn><mo>/</mo><mn>3</mn></mrow></msubsup><mspace width="1.8em"></mspace><mo form="prefix" stretchy="false">(</mo><msub><mi>Re</mi><mtext>p</mtext></msub><mo>≤</mo><mn>1000</mn><mo form="postfix" stretchy="false">)</mo><mo>,</mo><mspace width="1.8em"></mspace><mi>F</mi><mo>=</mo><mfrac><mrow><mn>0.424</mn></mrow><mrow><mn>24</mn></mrow></mfrac><msub><mi>Re</mi><mtext>p</mtext></msub><mspace width="1.8em"></mspace><mo form="prefix" stretchy="false">(</mo><msub><mi>Re</mi><mtext>p</mtext></msub><mo>&gt;</mo><mn>1000</mn><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(10)</span></div>
+    <p>For the default feed in gas at 165&nbsp;°C and a launch speed of 8&nbsp;m/s, these equations give:</p>
     <table>
-      <thead><tr><th scope="col">Diameter</th><th scope="col">Response time at rest</th><th scope="col">Stopping distance</th><th scope="col">Settling speed</th></tr></thead>
+      <thead><tr><th scope="col">Diameter</th><th scope="col">Response time <math><mrow><mi>τ</mi></mrow></math></th><th scope="col">Stopping distance in still gas</th><th scope="col">Settling velocity</th></tr></thead>
       <tbody>
-        <tr><td>50 µm</td><td>6 ms</td><td>0.03 m</td><td>0.06 m/s</td></tr>
-        <tr><td>100 µm</td><td>25 ms</td><td>0.11 m</td><td>0.22 m/s</td></tr>
-        <tr><td>200 µm</td><td>101 ms</td><td>0.36 m</td><td>0.68 m/s</td></tr>
+    <tr><td>50&nbsp;µm</td><td>6&nbsp;ms</td><td>0.03&nbsp;m</td><td>0.06&nbsp;m/s</td></tr>
+    <tr><td>100&nbsp;µm</td><td>25&nbsp;ms</td><td>0.11&nbsp;m</td><td>0.22&nbsp;m/s</td></tr>
+    <tr><td>200&nbsp;µm</td><td>101&nbsp;ms</td><td>0.36&nbsp;m</td><td>0.68&nbsp;m/s</td></tr>
       </tbody>
     </table>
-    <p>The solver treats the spray as a second fluid. Each cell stores the mass, number,
-    heat and momentum of the droplets inside it, and all droplets in a cell share one size and
-    velocity.</p>
-    <p class="see">Turn on <b>Paths</b> to follow three single droplets. They are diagnostic and do
-    not affect the gas.</p>
+    <p>The spray is described by the mass <math><mrow><mi>s</mi></mrow></math> of dry solids per chamber volume (kg/m³), with the balance</p>
+    <div class="eq"><math display="block"><mrow><mfrac><mrow><mo lspace="0" rspace="0">∂</mo><mi>s</mi></mrow><mrow><mo lspace="0" rspace="0">∂</mo><mi>t</mi></mrow></mfrac><mo>+</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><mi>s</mi><mi>𝐯</mi><mo form="postfix" stretchy="false">)</mo><mo>=</mo><mo>∇</mo><mo>⋅</mo><mo form="prefix" stretchy="false">(</mo><msub><mi>D</mi><mtext>p</mtext></msub><mo>∇</mo><mi>s</mi><mo form="postfix" stretchy="false">)</mo><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>D</mi><mtext>p</mtext></msub><mo>=</mo><mfrac><mrow><msub><mi>D</mi><mtext>t</mtext></msub></mrow><mrow><mn>1</mn><mo>+</mo><mi>τ</mi><mo>/</mo><msub><mi>t</mi><mtext>e</mtext></msub></mrow></mfrac><mo>,</mo><mspace width="1.8em"></mspace><msub><mi>t</mi><mtext>e</mtext></msub><mo>=</mo><mn>0.15</mn><mfrac><mrow><mi>k</mi></mrow><mrow><mi>ε</mi></mrow></mfrac></mrow></math><span>(11)</span></div>
+    <p>The nozzle is a source of <math><mrow><mi>s</mi></mrow></math>&#8288;. Water, enthalpy, momentum and droplet number are carried in the same
+    way, with the exchange terms of the following section as sources. The dispersion coefficient
+    <math><mrow><msub><mi>D</mi><mtext>p</mtext></msub></mrow></math> (m²/s) accounts for eddies. It is smaller than that of the gas because droplets with a
+    response time above the eddy time <math><mrow><msub><mi>t</mi><mtext>e</mtext></msub></mrow></math> (s) do not follow the eddies. No droplets deposit on the walls.
+    The volume of the droplets is neglected.</p>
+    <p class="see"><b>Paths</b> shows three single droplets that follow Eq. (9) through the computed gas.
+    They do not act on the gas.</p>
 
-    <h3>Heating and evaporation</h3>
-    <p>Heat reaches a droplet from the gas, and vapour leaves it, at the rates</p>
-    <math display="block"><mrow>
-      <mover><mi>Q</mi><mo>˙</mo></mover><mo>=</mo><mi>Nu</mi><mspace width="0.2em"></mspace><mi>π</mi><mi>d</mi><mspace width="0.1em"></mspace><mi>λ</mi>
-      <mrow><mo form="prefix" stretchy="false">(</mo><msub><mi>T</mi><mtext>gas</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>droplet</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow>
-      <mo>,</mo><mspace width="2em"></mspace>
-      <mover><mi>m</mi><mo>˙</mo></mover><mo>=</mo><mi>Sh</mi><mspace width="0.2em"></mspace><mi>π</mi><mi>d</mi><mspace width="0.1em"></mspace><mi>ρ</mi><mi>D</mi><mspace width="0.2em"></mspace>
-      <mi>ln</mi><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>B</mi><mo form="postfix" stretchy="false">)</mo></mrow>
-    </mrow></math>
-    <p>Here <i>λ</i> is the gas conductivity and <i>ρD</i> its density times the diffusivity of
-    vapour. Both follow from the air viscosity at a film temperature between droplet and gas,
-    with Pr = 0.7 and Sc = 0.6. The number <i>B</i> compares the vapour at the droplet surface
-    with the vapour in the gas,</p>
-    <math display="block"><mrow>
-      <mi>B</mi><mo>=</mo><mfrac><mrow><msub><mi>Y</mi><mi>s</mi></msub><mo>−</mo><mi>Y</mi></mrow><mrow><mn>1</mn><mo>−</mo><msub><mi>Y</mi><mi>s</mi></msub></mrow></mfrac>
-    </mrow></math>
-    <p>where <i>Y</i> is the vapour mass fraction of the gas and
-    <math><msub><mi>Y</mi><mi>s</mi></msub></math> its value in air saturated at the droplet
-    temperature. Evaporation stops when the two are equal. The Nusselt and Sherwood numbers
-    follow the Ranz–Marshall correlations,</p>
-    <math display="block"><mrow>
-      <mi>Nu</mi><mo>=</mo><mn>2</mn><mo>+</mo><mn>0.6</mn><mspace width="0.2em"></mspace>
-      <msup><mi>Re</mi><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msup><mspace width="0.1em"></mspace>
-      <msup><mi>Pr</mi><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup>
-      <mo>,</mo><mspace width="2em"></mspace>
-      <mi>Sh</mi><mo>=</mo><mn>2</mn><mo>+</mo><mn>0.6</mn><mspace width="0.2em"></mspace>
-      <msup><mi>Re</mi><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msup><mspace width="0.1em"></mspace>
-      <msup><mi>Sc</mi><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup>
-    </mrow></math>
-    <p>Both equal 2 for a sphere in still gas and are near 5 for a 100 µm droplet moving at 8 m/s.
-    Evaporating water takes 2.5 MJ/kg, referred to 0 °C, from the droplet. The leaving vapour
-    also shields the droplet and reduces the heat it receives. A droplet then goes through four
-    stages:</p>
-    <ol>
-      <li><b>Warm-up.</b> The droplet heats until evaporation uses all the heat that arrives.</li>
-      <li><b>Constant rate.</b> The droplet holds this wet-bulb temperature, which follows from
-      the temperature and humidity of the gas. It stays cool even in very hot gas.</li>
-      <li><b>Falling rate.</b> Below the critical water loading the solids hold the water back. The
-      rate is the constant rate times the share of the water left between the equilibrium
-      and critical loadings. The particle warms, and its outer diameter stays fixed.</li>
-      <li><b>Dry heating.</b> At the equilibrium loading evaporation stops and the particle
-      reaches the gas temperature.</li>
-    </ol>
+    <h3>Heat and mass transfer</h3>
+    <p>A droplet contains the mass <math><mrow><msub><mi>m</mi><mtext>s</mtext></msub></mrow></math> of dry solids (kg). It receives the heat flow <math><mrow><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover></mrow></math> (W)
+    from the gas and loses the vapour flow <math><mrow><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover></mrow></math> (kg/s). With <math><mrow><mi>s</mi><mo>/</mo><msub><mi>m</mi><mtext>s</mtext></msub></mrow></math> droplets per volume, <math><mrow><mover><mrow><mi>q</mi></mrow><mo>˙</mo></mover><mo>=</mo><mi>s</mi><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover><mo>/</mo><msub><mi>m</mi><mtext>s</mtext></msub></mrow></math> and
+    <math><mrow><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>v</mtext></msub><mo>=</mo><mi>s</mi><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mo>/</mo><msub><mi>m</mi><mtext>s</mtext></msub></mrow></math>&#8288;. The water and energy balances of the droplet are</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>m</mi><mtext>s</mtext></msub><mfrac><mrow><mi mathvariant="normal">d</mi><mi>X</mi></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mo form="prefix">−</mo><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover></mrow></math><span>(12)</span></div>
+    <div class="eq"><math display="block"><mrow><msub><mi>m</mi><mtext>s</mtext></msub><mo form="prefix" stretchy="false">(</mo><msub><mi>c</mi><mtext>s</mtext></msub><mo>+</mo><msub><mi>c</mi><mtext>l</mtext></msub><mi>X</mi><mo form="postfix" stretchy="false">)</mo><mfrac><mrow><mi mathvariant="normal">d</mi><msub><mi>T</mi><mtext>p</mtext></msub></mrow><mrow><mi mathvariant="normal">d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover><mo>−</mo><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mrow><mo>[</mo><mi>L</mi><mo>+</mo><mo form="prefix" stretchy="false">(</mo><msub><mi>c</mi><mtext>v</mtext></msub><mo>−</mo><msub><mi>c</mi><mtext>l</mtext></msub><mo form="postfix" stretchy="false">)</mo><msub><mi>T</mi><mtext>p</mtext></msub><mo>]</mo></mrow></mrow></math><span>(13)</span></div>
+    <p>with the heat capacities of solids and liquid water <math><mrow><msub><mi>c</mi><mtext>s</mtext></msub></mrow></math> = 1500 and <math><mrow><msub><mi>c</mi><mtext>l</mtext></msub></mrow></math> = 4180&nbsp;J/(kg&nbsp;K) and the
+    latent heat at 0&nbsp;°C <math><mrow><mi>L</mi></mrow></math> = 2.5&nbsp;MJ/kg. The two flows are</p>
+    <div class="eq"><math display="block"><mrow><mover><mrow><mi>Q</mi></mrow><mo>˙</mo></mover><mo>=</mo><mi>Nu</mi><mspace width="0.17em"></mspace><mi>π</mi><mi>d</mi><mi>λ</mi><mfrac><mrow><mi>φ</mi></mrow><mrow><msup><mi>e</mi><mi>φ</mi></msup><mo>−</mo><mn>1</mn></mrow></mfrac><mo form="prefix" stretchy="false">(</mo><mi>T</mi><mo>−</mo><msub><mi>T</mi><mtext>p</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo>,</mo><mspace width="1.8em"></mspace><mi>φ</mi><mo>=</mo><mfrac><mrow><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><msub><mi>c</mi><mtext>v</mtext></msub></mrow><mrow><mi>Nu</mi><mspace width="0.17em"></mspace><mi>π</mi><mi>d</mi><mi>λ</mi></mrow></mfrac></mrow></math><span>(14)</span></div>
+    <div class="eq"><math display="block"><mrow><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mo>=</mo><mi>Sh</mi><mspace width="0.17em"></mspace><mi>π</mi><mi>d</mi><mspace width="0.17em"></mspace><mi>ρ</mi><mi>D</mi><mspace width="0.17em"></mspace><mi>ln</mi><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>B</mi><mo form="postfix" stretchy="false">)</mo><mo>,</mo><mspace width="1.8em"></mspace><mi>B</mi><mo>=</mo><mfrac><mrow><msub><mi>y</mi><mtext>s</mtext></msub><mo>−</mo><mi>y</mi></mrow><mrow><mn>1</mn><mo>−</mo><msub><mi>y</mi><mtext>s</mtext></msub></mrow></mfrac></mrow></math><span>(15)</span></div>
+    <p>where <math><mrow><mi>λ</mi></mrow></math> is the conductivity of the gas (W/(m&nbsp;K)), <math><mrow><mi>ρ</mi><mi>D</mi></mrow></math> the product of its density and the vapour
+    diffusivity (kg/(m&nbsp;s)) and <math><mrow><msub><mi>y</mi><mtext>s</mtext></msub></mrow></math> the vapour mass fraction at saturation at the droplet temperature.
+    The logarithm accounts for the outward flow of the vapour itself, and the factor with <math><mrow><mi>φ</mi></mrow></math> for the heat
+    that this flow keeps from the droplet. The transfer coefficients are those of a single sphere (Ranz
+    and Marshall):</p>
+    <div class="eq"><math display="block"><mrow><mi>Nu</mi><mo>=</mo><mn>2</mn><mo>+</mo><mn>0.6</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mtext>p</mtext><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><msup><mi>Pr</mi><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup><mo>,</mo><mspace width="1.8em"></mspace><mi>Sh</mi><mo>=</mo><mn>2</mn><mo>+</mo><mn>0.6</mn><mspace width="0.17em"></mspace><msubsup><mi>Re</mi><mtext>p</mtext><mrow><mn>1</mn><mo>/</mo><mn>2</mn></mrow></msubsup><msup><mi>Sc</mi><mrow><mn>1</mn><mo>/</mo><mn>3</mn></mrow></msup></mrow></math><span>(16)</span></div>
+    <p>with Pr = 0.7 and Sc = 0.6. The properties <math><mrow><mi>λ</mi><mo>=</mo><msub><mi>c</mi><mtext>a</mtext></msub><mi>μ</mi><mo>/</mo><mi>Pr</mi></mrow></math> and <math><mrow><mi>ρ</mi><mi>D</mi><mo>=</mo><mi>μ</mi><mo>/</mo><mi>Sc</mi></mrow></math> are taken at the film
+    temperature <math><mrow><mo form="prefix" stretchy="false">(</mo><mn>2</mn><msub><mi>T</mi><mtext>p</mtext></msub><mo>+</mo><mi>T</mi><mo form="postfix" stretchy="false">)</mo><mo>/</mo><mn>3</mn></mrow></math>&#8288;. Both numbers equal 2 in still gas and are about 5 for a 100&nbsp;µm droplet at
+    8&nbsp;m/s relative velocity.</p>
+    <p>The right-hand side of Eq. (13) vanishes at the <b>wet-bulb temperature</b>. A wet droplet approaches
+    it and stays there, at 41&nbsp;°C in the default inlet gas. Near 100&nbsp;°C the saturation pressure reaches
+    the gas pressure, <math><mrow><mi>B</mi></mrow></math> becomes very large, and free water boils as fast as heat arrives. Vapour does not
+    condense on the droplets.</p>
+
+    <h3>Drying kinetics</h3>
+    <p>While its surface is wet, a droplet shrinks with its water and dries at the rate of Eq. (15). For
+    pure water in still gas the square of the diameter then falls linearly with time, so twice
+    the diameter takes four times as long.</p>
+    <p>Below the <b>critical loading</b> <math><mrow><msub><mi>X</mi><mtext>cr</mtext></msub></mrow></math> the solids hold the water back. The outer
+    diameter no longer changes, and the rate falls in proportion to the water left above the
+    <b>equilibrium loading</b> <math><mrow><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></math>&#8288;:</p>
+    <div class="eq"><math display="block"><mrow><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mo>=</mo><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>wb</mtext></msub><mfrac><mrow><mi>X</mi><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow><mrow><msub><mi>X</mi><mtext>cr</mtext></msub><mo>−</mo><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></mfrac><mspace width="1.8em"></mspace><mo form="prefix" stretchy="false">(</mo><mi>X</mi><mo>&lt;</mo><msub><mi>X</mi><mtext>cr</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></math><span>(17)</span></div>
+    <p><math><mrow><msub><mover><mrow><mi>m</mi></mrow><mo>˙</mo></mover><mtext>wb</mtext></msub></mrow></math> is the rate of a wet droplet at the wet-bulb temperature in the same gas. As evaporation
+    slows, the particle warms to the gas temperature. The equilibrium loading follows the GAB sorption
+    isotherm,</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>X</mi><mtext>eq</mtext></msub><mo>=</mo><mfrac><mrow><msub><mi>X</mi><mtext>m</mtext></msub><mi>C</mi><mspace width="0.17em"></mspace><mi>K</mi><msub><mi>a</mi><mtext>w</mtext></msub></mrow><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>K</mi><msub><mi>a</mi><mtext>w</mtext></msub><mo form="postfix" stretchy="false">)</mo><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>K</mi><msub><mi>a</mi><mtext>w</mtext></msub><mo>+</mo><mi>C</mi><mspace width="0.17em"></mspace><mi>K</mi><msub><mi>a</mi><mtext>w</mtext></msub><mo form="postfix" stretchy="false">)</mo></mrow></mfrac></mrow></math><span>(18)</span></div>
+    <p>where <math><mrow><msub><mi>a</mi><mtext>w</mtext></msub></mrow></math> is the relative humidity of the gas, <math><mrow><msub><mi>X</mi><mtext>m</mtext></msub></mrow></math> the monolayer loading (kg/kg dry), and
+    <math><mrow><mi>C</mi></mrow></math> and <math><mrow><mi>K</mi></mrow></math> are constants of the solids. With the default constants <math><mrow><msub><mi>X</mi><mtext>eq</mtext></msub></mrow></math> is 0.001&nbsp;kg/kg in the inlet gas and
+    0.034&nbsp;kg/kg in exhaust at 90&nbsp;°C with <math><mrow><mi>Y</mi></mrow></math> = 0.05. Solids drier than this do not take up water.</p>
     <figure>
       <svg viewBox="0 0 420 262" role="img" aria-label="Droplet temperature holds at 41 °C while the water loading falls from 2.1 to the critical value of 1 in 0.26 s. The loading then decays towards zero over about one second while the temperature rises to the gas temperature of 165 °C">
         <path class="grid" d="M46,112.0H404"/><text x="40" y="116.0" text-anchor="end">0</text>
@@ -388,83 +384,64 @@
         <text x="404.0" y="242" text-anchor="middle">1.2</text>
         <text class="axisTitle" x="225.0" y="257" text-anchor="middle">Time (s)</text>
       </svg>
-      <figcaption>A 100 µm droplet with 32% solids in still gas held at 165 °C and 0.008 kg/kg
-      humidity, calculated with this model. It reaches the critical loading after 0.26 s at
-      84 µm, a loading of 0.1 after 0.76 s and 0.05 after 0.90 s. In the chamber the gas
-      cools and takes up water, so drying takes longer.</figcaption>
+      <figcaption>Drying of a 100 µm droplet of the default feed in still gas at 165 °C with <i>Y</i> = 0.008, calculated with this model. The critical loading of 1 kg/kg is reached after 0.26 s, a loading of 0.1 after 0.76 s and 0.05 after 0.90 s. In the chamber the gas cools and takes up vapour, and drying takes longer.</figcaption>
     </figure>
-    <p>For a pure water droplet, <i>d</i>² falls linearly with time. Doubling the diameter makes
-    drying take four times as long.</p>
-    <p>The <b>equilibrium loading</b> is the water the solids hold against the gas around
-    them. It follows the GAB sorption isotherm,</p>
-    <math display="block"><mrow>
-      <msub><mi>X</mi><mtext>eq</mtext></msub><mo>=</mo>
-      <mfrac><mrow><msub><mi>X</mi><mi>m</mi></msub><mspace width="0.1em"></mspace><mi>C</mi><mspace width="0.1em"></mspace><mi>K</mi><mspace width="0.1em"></mspace><msub><mi>a</mi><mi>w</mi></msub></mrow>
-      <mrow><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>K</mi><msub><mi>a</mi><mi>w</mi></msub><mo form="postfix" stretchy="false">)</mo></mrow><mrow><mo form="prefix" stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>K</mi><msub><mi>a</mi><mi>w</mi></msub><mo>+</mo><mi>C</mi><mi>K</mi><msub><mi>a</mi><mi>w</mi></msub><mo form="postfix" stretchy="false">)</mo></mrow></mrow></mfrac>
-    </mrow></math>
-    <p>where <math><msub><mi>a</mi><mi>w</mi></msub></math> is the relative humidity of the
-    gas at its own temperature. Hot dry gas holds almost no water in the powder: 0.001 kg/kg
-    at the inlet state. Cooler, wetter exhaust at 90 °C and 0.05 kg/kg humidity holds
-    0.034.</p>
-    <p>The critical water loading and the three sorption constants are properties of the feed.
-    Set them under <b>Boundaries → Atomizer</b>. The defaults are illustrative. Fit the
-    critical loading to a measured single-droplet drying curve with
-    <code>python -m processlab.spraydryer.calibrate</code>. A droplet that reaches 100 °C with free
-    water boils as fast as heat arrives.</p>
-    <p class="see">Under <b>Droplet histories</b>, compare <b>Temperature</b>, <b>Water loading</b> and
-    <b>Diameter</b> for the three launch paths.</p>
+    <p>The default critical loading and sorption constants are illustrative. The critical loading can be
+    fitted to a measured drying curve of a single droplet with
+    <code>python -m processlab.spraydryer.calibrate</code>.</p>
+    <p class="see">The feed properties are set under <b>Boundaries → Atomizer</b>. The <b>Drying</b> tab below the
+    chamber follows one droplet through these stages.</p>
 
-    <h3>Chamber balance</h3>
-    <p>An energy balance over the whole chamber gives a quick check on any run. If all the water
-    evaporates and no heat crosses the walls, the gas cools by roughly</p>
-    <math display="block"><mrow>
-      <msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub>
-      <mo>≈</mo><mfrac><mrow><msub><mover><mi>m</mi><mo>˙</mo></mover><mtext>water</mtext></msub><mspace width="0.1em"></mspace><mi>L</mi></mrow><mrow><msub><mover><mi>m</mi><mo>˙</mo></mover><mtext>air</mtext></msub><mspace width="0.1em"></mspace><msub><mi>c</mi><mi>p</mi></msub></mrow></mfrac>
-    </mrow></math>
-    <p>The default case evaporates at most 0.0068 kg/s of water into 0.45 kg/s of air at 165 °C.
-    The estimate is 38 °C of cooling. Including the heat carried by feed, vapour and powder
-    gives an outlet near 125 °C and a humidity of 0.023 kg/kg. A run reads hotter while hot
-    starting gas is still leaving or if the powder comes out wet.</p>
-    <p>The mean gas residence time is chamber volume divided by inlet gas volume flow, 2.2 s here.
-    Allow several of these before treating the outlet as steady.</p>
-    <p><b>Water loading</b> is on a dry basis, in kg water per kg dry solids. The default feed, 68%
-    water by mass, starts at 2.1.</p>
+    <h3>Overall balance</h3>
+    <p>If all water evaporates and the walls are insulated, an energy balance over the chamber gives the
+    approximate cooling of the gas,</p>
+    <div class="eq"><math display="block"><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>−</mo><msub><mi>T</mi><mtext>out</mtext></msub><mo>≈</mo><mfrac><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>w</mtext></msub><mi>L</mi></mrow><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub><msub><mi>c</mi><mtext>a</mtext></msub></mrow></mfrac></mrow></math><span>(19)</span></div>
+    <p>with the mass flows of evaporated water <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>w</mtext></msub></mrow></math> and dry air <math><mrow><msub><mover><mrow><mi>M</mi></mrow><mo>˙</mo></mover><mtext>a</mtext></msub></mrow></math> (kg/s). The default case
+    evaporates at most 0.0068&nbsp;kg/s into 0.45&nbsp;kg/s of air, which gives 38&nbsp;K. With the heat carried by
+    feed, vapour and powder the outlet is at 125&nbsp;°C and <math><mrow><mi>Y</mi></mrow></math> = 0.023. A run ends
+    above this temperature if hot gas from the start is still in the chamber or if the powder leaves wet.</p>
+    <p>The mean residence time of the gas is the chamber volume divided by the volume flow at the inlet,
+    here 2.4&nbsp;s. The outlet approaches its final state only after several residence times.</p>
 
-    <h3>Numerical solution</h3>
-    <p>The chamber is divided into ring-shaped cells. Whatever leaves one cell through a face
-    enters its neighbor, so mass and energy are conserved. In each step the solver:</p>
+    <h3>Numerical method</h3>
+    <p>The chamber is divided into ring-shaped finite volumes. The flow through a face leaves one cell and
+    enters the next, so mass, water, solids and energy are conserved to rounding error. Convection uses first-order upwind
+    differences and implicit Euler steps. Each time step</p>
     <ol>
-      <li>carries gas and spray between cells,</li>
-      <li>exchanges heat, water and momentum inside each cell,</li>
-      <li>updates the gas velocity and corrects it with a pressure that enforces continuity.
-      Gas that no longer fits its cell at ambient pressure, because it warmed or took up
-      vapour, flows out over the next step.</li>
+      <li>carries gas and spray through the cell faces,</li>
+      <li>solves heat and mass transfer in each cell implicitly and applies wall heat and drag, and</li>
+      <li>advances <math><mrow><mi>k</mi></mrow></math>&#8288;, <math><mrow><mi>ε</mi></mrow></math> and the gas velocity. A pressure equation then corrects the velocity so that
+      Eq. (2) holds. Gas that has expanded beyond its cell flows out in the next step.</li>
     </ol>
-    <p>The Courant number is the fraction of a cell's contents that flows out in one step:</p>
-    <math display="block"><mrow><mi>Co</mi><mo>=</mo><mfrac><mrow><mi>Δ</mi><mi>t</mi><mspace width="0.2em"></mspace><msub><mover><mi>V</mi><mo>˙</mo></mover><mtext>out</mtext></msub></mrow><msub><mi>V</mi><mtext>cell</mtext></msub></mfrac></mrow></math>
-    <p>The implicit scheme tolerates values above 1, but they smear fast changes. First-order
-    upwinding also blurs sharp edges in space. Finer cells and shorter steps reduce both
-    effects.</p>
-    <p class="see"><b>Balance checks</b> show that nothing was lost in the arithmetic. They do not
-    show that the mesh is fine enough. Repeat a run with more cells, then with a shorter
-    step, and see whether the outputs you need still change.</p>
+    <p>The time step is judged by the Courant number</p>
+    <div class="eq"><math display="block"><mrow><mi>Co</mi><mo>=</mo><mfrac><mrow><mi>Δ</mi><mi>t</mi><mspace width="0.17em"></mspace><msub><mover><mrow><mi>V</mi></mrow><mo>˙</mo></mover><mtext>out</mtext></msub></mrow><mrow><msub><mi>V</mi><mtext>cell</mtext></msub></mrow></mfrac></mrow></math><span>(20)</span></div>
+    <p>the share of the cell volume <math><mrow><msub><mi>V</mi><mtext>cell</mtext></msub></mrow></math> (m³) that the outflow <math><mrow><msub><mover><mrow><mi>V</mi></mrow><mo>˙</mo></mover><mtext>out</mtext></msub></mrow></math> (m³/s) removes in one step
+    <math><mrow><mi>Δ</mi><mi>t</mi></mrow></math> (s). The implicit scheme is stable above Co = 1 but smooths fast changes. Upwind differences also
+    smooth steep gradients in space. Both errors fall with a finer mesh and a shorter step.</p>
+    <p><b>Steady state</b> solves the same balances without the time derivatives as one nonlinear system by
+    Newton's method. The linearized system at the solution also yields the sensitivity of each result
+    <math><mrow><mi>R</mi></mrow></math> to each input <math><mrow><mi>q</mi></mrow></math>&#8288;, shown as the relative change <math><mrow><mo form="prefix" stretchy="false">(</mo><mo lspace="0" rspace="0">∂</mo><mi>R</mi><mo>/</mo><mo lspace="0" rspace="0">∂</mo><mi>q</mi><mo form="postfix" stretchy="false">)</mo><mo form="prefix" stretchy="false">(</mo><mi>q</mi><mo>/</mo><mi>R</mi><mo form="postfix" stretchy="false">)</mo></mrow></math> in %/%.</p>
+    <p class="see"><b>Balance checks</b> confirm conservation, not accuracy. To judge accuracy, repeat a run
+    with more cells and with a shorter time step and compare the results of interest.</p>
 
-    <h3>Assumptions and limits</h3>
-    <p>The closures have not been calibrated against experiments. Use the results to compare
-    designs and learn trends. Do not size equipment from them.</p>
+    <h3>Limits of validity</h3>
+    <p>The closures have not been calibrated against measurements on a dryer. The model is suited to
+    comparing designs and operating conditions, not to sizing equipment.</p>
     <table class="limits">
-      <thead><tr><th scope="col">The model assumes</th><th scope="col">What that means</th></tr></thead>
+      <thead><tr><th scope="col">Assumption</th><th scope="col">Consequence</th></tr></thead>
       <tbody>
-        <tr><td>Ideal gas at ambient pressure</td><td>Density follows temperature and humidity one time step late. Sound waves and pressure changes of the gas itself are left out.</td></tr>
-        <tr><td>Drag and transfer of single rigid spheres</td><td>Droplets in a dense spray shield each other, and large droplets deform. Both effects are left out.</td></tr>
-        <tr><td>Linear falling rate below one critical water loading</td><td>Each material has its own drying curve and sorption isotherm. The defaults are not measured. Fit them to single-droplet and sorption data for quantitative work.</td></tr>
-        <tr><td>Droplets never take water back up</td><td>Powder that meets wetter gas keeps its water. Condensation is left out.</td></tr>
-        <tr><td>One temperature and water loading per droplet</td><td>No gradients, crust growth or diffusion inside a droplet. Surface temperature and stickiness cannot be judged.</td></tr>
-        <tr><td>Air properties from dry air at 1 atm</td><td>Humidity does not change viscosity, conductivity or diffusivity.</td></tr>
-        <tr><td>One droplet size at the nozzle</td><td>Real sprays contain larger droplets, which often set the wet tail of the product.</td></tr>
-        <tr><td>No wall deposition, no variation around the axis</td><td>Sticking, build-up and lopsided flow cannot appear.</td></tr>
+    <tr><td>Rotational symmetry</td><td>Asymmetric spray, precessing jets and side inlets cannot be represented.</td></tr>
+    <tr><td>One droplet size at the nozzle</td><td>Real sprays contain larger droplets, which often carry most of the remaining water.</td></tr>
+    <tr><td>One velocity and state per cell</td><td>Crossing droplet streams are averaged. Collisions and agglomeration are absent.</td></tr>
+    <tr><td>Drag and transfer of single rigid spheres</td><td>Mutual shielding in a dense spray and deformation of large droplets are neglected.</td></tr>
+    <tr><td>Uniform temperature and loading in a droplet</td><td>Crust formation, internal diffusion and surface stickiness are not calculated.</td></tr>
+    <tr><td>Linear falling rate, one critical loading</td><td>The drying curve of a material may differ. Quantitative work requires measured kinetics and sorption data.</td></tr>
+    <tr><td>No uptake of water by the droplets</td><td>Powder in humid gas keeps its loading. Condensation is absent.</td></tr>
+    <tr><td>No wall deposition</td><td>Sticking, build-up and the resulting loss of yield do not appear.</td></tr>
+    <tr><td>Viscosity, Pr and Sc of dry air at constant pressure</td><td>Humidity affects density and heat capacity only. Sound waves are excluded.</td></tr>
       </tbody>
     </table>
+    <p>Further detail, sources and the interface of the solver are in <code>docs/spraydryer.md</code>.</p>
   </article>
   </div>
 </dialog>

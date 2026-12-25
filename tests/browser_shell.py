@@ -29,16 +29,17 @@ def check(page, folder):
         expect(frame.locator("html")).to_have_class("embedded")
         expect(frame.locator("header h1")).to_be_hidden()
         status = frame.locator("#status")
+        run = frame.locator("#run")
+        expect(run).to_be_enabled(timeout=30_000)
+        # No page starts a run on its own.
+        expect(status).to_have_text("Ready")
+        run.click()
         if app == "spraydryer":
-            # Its default run starts with the page and takes minutes. Seeing it march is enough.
+            # Its default run takes minutes. Seeing it march is enough.
             expect(status).not_to_have_text("Ready", timeout=60_000)
-            expect(frame.locator("main")).not_to_have_attribute("inert", "")
             page.wait_for_timeout(8000)
             expect(status).not_to_have_text(re.compile("fail|error", re.IGNORECASE))
         else:
-            run = frame.locator("#run")
-            expect(run).to_be_enabled(timeout=30_000)
-            run.click()
             expect(status).to_have_text("Complete", timeout=120_000)
         if folder:
             page.screenshot(path=folder / f"{app}.png")

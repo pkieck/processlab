@@ -14,10 +14,11 @@ import numpy as np
 
 from ..gas import GRAVITY, density
 from .case import Case
-from .model import HOUR, Granulator
+from .model import HOUR, Array, Granulator
 from .physics import PACKED_VOIDAGE
 
-STEP = 60.0  # longest time between exchanges over the weirs, s
+STEP = 60.0  # longest time the chambers advance between exchanges over the weirs, s
+SHARE = 0.1  # largest share of a chamber that one exchange passes over a weir
 
 
 class Train:
@@ -46,6 +47,7 @@ class Train:
                     air_temp=chamber.air_temp,
                     spray=chamber.spray,
                     bed_mass=c.bed_mass * chamber.length / length,
+                    wall_loss=c.wall_loss * chamber.length / length,
                     seed_feed=c.seed_feed if k == 0 else 0,
                 )
             )
@@ -54,74 +56,135 @@ class Train:
         first = self.cells[0]
         self.product_count = np.zeros_like(first.count)
         self.totals = dict.fromkeys(("product", "recycled", "milled"), 0.0)
+        self.returned = 0.0  # share of the last stream that the screens returned
         self.passed = np.zeros(len(self.cells))  # kg over each weir since the last report
         self.last = dict(self.totals), 0.0, self.product_count.copy()
         self.time = 0.0
 
-    def weir(self, k: int) -> tuple[float, float]:
-        """Solids flow (kg/s) from chamber k to the next, and the most a step may move (kg).
+    def transfers(self, dt: float) -> Array:
+        """Solids passed over each weir in one exchange step (kg), all weirs solved together.
 
         Fluidized solids are treated as a liquid. An overflow weir passes
         2/3 C ρ b √(2g) h^1.5 with the bed level h above its crest. A gap under a
         weir passes C b s √(2 ρ0 Δp) with the difference in bed weight per area
-        Δp between the two chambers, in either direction. A step moves at most
-        what brings the level to the crest or the two bed weights level.
+        Δp between the two chambers, in either direction. The step is implicit:
+        each weir passes its flow at the end of the step times dt, with the
+        levels that all transfers and the return from the screens leave behind.
+        A steady throughput then holds the heads that the weir laws give for
+        it, whatever the step. Newton's method solves for the masses, with the
+        law of a gap inverted to Δp = (m / (C b s dt))² / (2 ρ0), which has no
+        root singularity at level beds.
 
         Parameters
         ----------
-        k : int
-            Index of the chamber upstream of the weir.
+        dt : float
+            Step length (s).
 
         Returns
         -------
-        rate : float
-            Solids flow (kg/s). Negative if solids go back through a gap.
-        most : float
-            Largest mass one step may move (kg).
+        ndarray
+            Mass passed by each weir (kg). Negative if solids go back through a gap.
         """
         c = self.case
-        chamber, cell = c.chambers[k], self.cells[k]
-        solids = cell.solids
-        if chamber.weir == "overflow":
-            gas = cell.flow(cell.temperature)
-            head = gas["height"] - chamber.weir_height
-            if head <= 0:
-                return 0.0, 0.0
-            bulk = c.particle_density * (1 - gas["voidage"])
-            rate = 2 / 3 * c.weir_coefficient * bulk * c.width * sqrt(2 * GRAVITY) * head**1.5
-            return rate, solids * head / gas["height"]
-        here, there = cell.section, self.cells[k + 1].section
-        beyond = self.cells[k + 1].solids
-        gap = GRAVITY * (solids / here - beyond / there)
-        bulk = c.particle_density * (1 - PACKED_VOIDAGE)
-        rate = c.weir_coefficient * c.width * chamber.weir_height * sqrt(2 * bulk * abs(gap))
-        return np.sign(gap) * rate, abs(solids * there - beyond * here) / (here + there)
+        n = len(self.cells)
+        solids = np.array([cell.solids for cell in self.cells])
+        area = np.array([cell.section for cell in self.cells])
+        # after[k] = solids[k] + (moves @ m)[k]
+        moves = -np.eye(n) + np.eye(n, k=-1)
+        moves[0, -1] += self.returned
+        over = np.array([chamber.weir == "overflow" for chamber in c.chambers])
+        rise, crest, factor = np.zeros(n), np.zeros(n), np.zeros(n)
+        for k, (chamber, cell) in enumerate(zip(c.chambers, self.cells, strict=True)):
+            if over[k]:
+                gas = cell.flow(cell.temperature)
+                bulk = c.particle_density * (1 - gas["voidage"])
+                rise[k], crest[k] = gas["height"] / solids[k], chamber.weir_height
+                factor[k] = 2 / 3 * c.weir_coefficient * bulk * c.width * sqrt(2 * GRAVITY) * dt
+            else:
+                bulk = c.particle_density * (1 - PACKED_VOIDAGE)
+                passage = (
+                    c.weir_coefficient * c.width * chamber.weir_height * sqrt(2 * bulk) * dt
+                )
+                # Scales the pressure difference to the mass that would level the beds.
+                factor[k] = GRAVITY * (1 / area[k] + 1 / area[k + 1]) * passage**2
+        # weight[k] @ after is the mass that would level the beds on both sides of gap k.
+        weight = np.zeros((n, n))
+        for k in range(n):
+            if not over[k]:
+                weight[k, k], weight[k, k + 1] = 1 / area[k], -1 / area[k + 1]
+                weight[k] /= 1 / area[k] + 1 / area[k + 1]
+
+        def residual(m: Array) -> tuple[Array, Array]:
+            after = solids + moves @ m
+            head = np.maximum(rise * after - crest, 0)
+            value = np.where(over, m - factor * head**1.5, weight @ after - m * abs(m) / factor)
+            slope = np.where(
+                over[:, None],
+                np.eye(n) - (1.5 * factor * np.sqrt(head) * rise)[:, None] * moves,
+                weight @ moves - np.diag(2 * abs(m) / factor),
+            )
+            return value, slope
+
+        m = np.zeros(n)
+        value, slope = residual(m)
+        for _ in range(50):
+            size = float(np.abs(value).max())
+            if size <= 1e-12 * solids.sum():
+                break
+            change = np.linalg.solve(slope, -value)
+            for _ in range(30):  # halve the step until the residual falls
+                trial, gradient = residual(m + change)
+                if np.abs(trial).max() < size:
+                    break
+                change /= 2
+            m, value, slope = m + change, trial, gradient
+        return m
 
     def exchange(self, dt: float) -> None:
         """Move solids over the weirs for one step.
+
+        The step is split so that no weir passes more than SHARE of the
+        smallest chamber at once, since each stream has the composition of its
+        chamber at the start of the pass.
 
         Parameters
         ----------
         dt : float
             Step length (s).
         """
+        least = min(cell.solids for cell in self.cells)
+        passes = max(ceil(float(np.abs(self.transfers(dt)).max()) / (SHARE * least)), 1)
+        for _ in range(passes):
+            self.transfer(self.transfers(dt / passes))
+
+    def transfer(self, masses: Array) -> None:
+        """Pass the given masses over the weirs, screen the last stream and return its rest.
+
+        Parameters
+        ----------
+        masses : ndarray
+            Mass passed by each weir (kg), negative for solids going back through a gap.
+        """
         c = self.case
         final = len(self.cells) - 1
-        for k, cell in enumerate(self.cells):
-            rate, most = self.weir(k)
-            mass = min(abs(rate) * dt, most)
-            if mass <= 0:
+        streams = [
+            self.cells[k + (mass < 0)].withdraw(abs(mass), c.chambers[k].weir == "overflow")
+            if mass
+            else None
+            for k, mass in enumerate(masses)
+        ]
+        for k, (mass, stream) in enumerate(zip(masses, streams, strict=True)):
+            if stream is None:
                 continue
-            top = c.chambers[k].weir == "overflow"
-            if rate < 0:  # back through the gap
-                self.cells[k].receive(*self.cells[k + 1].withdraw(mass, top))
-                self.passed[k] -= mass
-                continue
-            count, water, heat = cell.withdraw(mass, top)
             self.passed[k] += mass
+            if mass < 0:  # back through the gap
+                self.cells[k].receive(*stream)
+                continue
+            count, water, heat = stream
             if k < final:
                 self.cells[k + 1].receive(count, water, heat)
                 continue
+            cell = self.cells[k]
             product = count
             if c.discharge == "screen-mill":
                 # Screen the stream. Fines return as they are, oversize returns milled.
@@ -129,10 +192,10 @@ class Train:
                 oversize = cell.over * count
                 milled = float(oversize @ cell.m)
                 back = count - product - oversize + milled * cell.milled
-                share = float(back @ cell.m) / mass
-                self.cells[0].receive(back, share * water, share * heat)
+                self.returned = float(back @ cell.m) / mass
+                self.cells[0].receive(back, self.returned * water, self.returned * heat)
                 self.totals["milled"] += milled
-                self.totals["recycled"] += share * mass
+                self.totals["recycled"] += self.returned * mass
             self.product_count += product
             self.totals["product"] += float(product @ cell.m)
 

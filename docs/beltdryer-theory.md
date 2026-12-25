@@ -15,9 +15,9 @@ solids and liquid water at 0 °C. The water content of the solids is expressed a
 loading** $X$ in kg water per kg dry solids, that of the air as a humidity $Y$ in kg vapour per
 kg dry air. Section 13 lists all symbols.
 
-**Status of the sources.** The original papers were not at hand when the model and this guide
-were written. The equations below are those in the code, and the references name the work they
-are attributed to. The correlations were selected for demonstration, and the default kinetic
+**Status of the sources.** The equations below are those in the code, and the references name
+the work they are attributed to; the equations have not been checked against the text of those
+works. The correlations were selected for demonstration, and the default kinetic
 constants are illustrative, not measured. The critical loading, the exponent of the drying
 curve, the diffusivity and the equilibrium loading must be fitted to drying tests of the product
 before absolute results are used.
@@ -1607,26 +1607,31 @@ because they depend on the last wet layer.
 
 ## 14. References
 
-- R. B. Bird, W. E. Stewart, E. N. Lightfoot (2002): Transport Phenomena, 2nd edition. John
-  Wiley & Sons, New York.
-- R. P. Brent (1973): Algorithms for Minimization without Derivatives. Prentice-Hall, Englewood
-  Cliffs.
-- S. Ergun (1952): Fluid flow through packed columns. Chemical Engineering Progress 48, 89–94.
-- F. N. Fritsch, J. Butland (1984): A method for constructing local monotone piecewise cubic
-  interpolants. SIAM Journal on Scientific and Statistical Computing 5, 300–304.
-- M. B. Giles, N. A. Pierce (2000): An introduction to the adjoint approach to design. Flow,
-  Turbulence and Combustion 65, 393–415.
-- E. Glueckauf (1955): Theory of chromatography. Part 10. Formulae for diffusion into spheres
-  and their application to chromatography. Transactions of the Faraday Society 51, 1540–1551.
-- V. Gnielinski (1980): Wärme- und Stoffübertragung in Festbetten. Chemie Ingenieur Technik 52,
-  228–236.
-- P. Rosin, E. Rammler (1933): The laws governing the fineness of powdered coal. Journal of the
-  Institute of Fuel 7, 29–36.
-- L. F. Shampine, M. W. Reichelt (1997): The MATLAB ODE suite. SIAM Journal on Scientific
-  Computing 18, 1–22.
-- W. Sutherland (1893): The viscosity of gases and molecular force. Philosophical Magazine 36,
-  507–531.
-- D. A. van Meel (1958): Adiabatic convection batch drying with recirculation of air. Chemical
-  Engineering Science 9, 36–44.
-- P. Virtanen et al. (2020): SciPy 1.0: fundamental algorithms for scientific computing in
-  Python. Nature Methods 17, 261–272.
+- R. B. Bird, W. E. Stewart, E. N. Lightfoot, Transport Phenomena, 2nd ed., Wiley, New York
+  (2002). ISBN 0-471-41077-2.
+- R. P. Brent, Algorithms for Minimization without Derivatives, Prentice-Hall, Englewood Cliffs
+  (1973).
+- S. Ergun, Fluid flow through packed columns, Chem. Eng. Prog. 48 (1952) 89–94.
+- F. N. Fritsch, J. Butland, A method for constructing local monotone piecewise cubic
+  interpolants, SIAM J. Sci. Stat. Comput. 5 (1984) 300–304.
+  doi:[10.1137/0905021](https://doi.org/10.1137/0905021).
+- M. B. Giles, N. A. Pierce, An introduction to the adjoint approach to design, Flow Turbul.
+  Combust. 65 (2000) 393–415.
+  doi:[10.1023/A:1011430410075](https://doi.org/10.1023/A:1011430410075).
+- E. Glueckauf, Theory of chromatography. Part 10. Formulae for diffusion into spheres and their
+  application to chromatography, Trans. Faraday Soc. 51 (1955) 1540–1551.
+  doi:[10.1039/TF9555101540](https://doi.org/10.1039/TF9555101540).
+- V. Gnielinski, Wärme- und Stoffübertragung in Festbetten, Chem.-Ing.-Tech. 52 (1980) 228–236.
+  doi:[10.1002/cite.330520306](https://doi.org/10.1002/cite.330520306).
+- P. Rosin, E. Rammler, The laws governing the fineness of powdered coal, J. Inst. Fuel 7 (1933)
+  29–36.
+- L. F. Shampine, M. W. Reichelt, The MATLAB ODE suite, SIAM J. Sci. Comput. 18 (1997) 1–22.
+  doi:[10.1137/S1064827594276424](https://doi.org/10.1137/S1064827594276424).
+- W. Sutherland, The viscosity of gases and molecular force, Philos. Mag. 36 (1893) 507–531.
+  doi:[10.1080/14786449308620508](https://doi.org/10.1080/14786449308620508).
+- D. A. van Meel, Adiabatic convection batch drying with recirculation of air, Chem. Eng. Sci. 9
+  (1958) 36–44.
+  doi:[10.1016/0009-2509(58)87005-0](https://doi.org/10.1016/0009-2509(58)87005-0).
+- P. Virtanen, R. Gommers, T. E. Oliphant, et al., SciPy 1.0: fundamental algorithms for
+  scientific computing in Python, Nat. Methods 17 (2020) 261–272.
+  doi:[10.1038/s41592-019-0686-2](https://doi.org/10.1038/s41592-019-0686-2).

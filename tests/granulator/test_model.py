@@ -238,6 +238,13 @@ def test_impingement_efficiency_limits():
     assert impingement(2, 0.5) < impingement(2, 10) < impingement(2, 100)
 
 
+@pytest.mark.parametrize("limit", [1, 30, 50, 90])
+def test_impingement_efficiency_has_no_jumps(limit):
+    """Check that the efficiency is continuous at the limits of the tabulated ranges."""
+    below, above = impingement(1, limit * (1 - 1e-9)), impingement(1, limit * (1 + 1e-9))
+    assert below == pytest.approx(above, rel=1e-6)
+
+
 def test_side_outlet_passes_nothing_above_the_bed_and_limits_when_small():
     """Check the flow through the side outlet against its position and size."""
     steady = {"mode": "continuous", "seed_feed": 0.02, "duration": 3, "interval": 0.5}
@@ -343,6 +350,30 @@ def test_underflow_gaps_level_the_bed_weights():
     # The hold-up still shifts as the particles coarsen, so the product is near the feed.
     assert last["product_rate"] == pytest.approx(1 + 9, rel=0.06)
     assert all(abs(e) < 1e-9 for e in last["errors"].values())
+
+
+def test_weir_coefficient_sets_the_heads_whatever_the_exchange_step(monkeypatch):
+    """Check that a tighter weir raises the levels and the exchange step does not."""
+    gap = {"weir": "underflow", "weir_height": 0.03}
+    cycle = {"discharge": "screen-mill", "duration": 1, "interval": 1}
+
+    def heights(coefficient):
+        last = chambers(gap, gap, {}, weir_coefficient=coefficient, **cycle)[-1]
+        return [r["bed_height"] for r in last["chambers"]]
+
+    free, tight = heights(0.6), heights(0.2)
+    assert all(a < b for a, b in zip(free, tight, strict=True))
+    assert free[0] > free[1] > 0.3  # the level falls along the solids path to the crest
+    monkeypatch.setattr("processlab.granulator.train.STEP", 10.0)
+    assert heights(0.6) == pytest.approx(free, rel=2e-3)
+
+
+def test_chambers_share_the_wall_loss_by_length():
+    """Check that the chambers split the heat loss conductance of the vessel."""
+    case = designs()["chambers"][2].json() | {"wall_loss": 90}
+    case["chambers"][0]["length"] = 0.8
+    cells = build(Case.read(case)).cells
+    assert [cell.case.wall_loss for cell in cells] == pytest.approx([45, 22.5, 22.5])
 
 
 def test_screened_weir_stream_returns_fines_and_milled_oversize_to_the_first_chamber():
