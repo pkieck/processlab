@@ -57,7 +57,8 @@ What may be worth a look:
 
 ### In the browser
 
-Use the [live demo](https://kieckhefen.eu/processlab/), or clone the repository and open
+Use the [GitHub Pages demo](https://pkieck.github.io/processlab/) or the
+[project website](https://kieckhefen.eu/processlab/). For offline use, open
 [standalone/processlab.html](standalone/processlab.html) in a modern browser. Pick a design,
 change inputs and press **Run simulation**. **Theory** in each tab shows the equations.
 
