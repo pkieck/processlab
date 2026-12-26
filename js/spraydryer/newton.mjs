@@ -1162,6 +1162,8 @@ export class SteadyState {
       const solids = Float64Array.from({length:nr},(_,j)=>this.sprayZ[n+j]*this.x[(n-nr+j)*nv+first]);
       outlet.add([solids,solids.map((v,j)=>v*this.moisture[n-nr+j]),solids.map(v=>v/b.grain)]);
     }
+    const histogram = outlet.report();
+    if (histogram.cumulative_mean!=null) histogram.cumulative_mean = record.moisture;
     return {
       feed:0,powder_out:0,recovery:null,moisture:null,wall_energy:null,
       ...record,
@@ -1171,7 +1173,7 @@ export class SteadyState {
       continuity:continuity/sum(b.inlet),
       peak_courant:0,
       peak_spray_courant:0,
-      outlet_moisture:outlet.report(),
+      outlet_moisture:histogram,
       errors:Object.fromEntries(BALANCES.map((name,at)=>[name,Math.abs(balance[at])])),
       fields:this.fields(),tracks:[],path:[],trajectories:[]
     };

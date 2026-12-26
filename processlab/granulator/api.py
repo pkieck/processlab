@@ -1,21 +1,18 @@
 """Granulator behind the shared server. One POST streams the grid and successive snapshots."""
 
-from __future__ import annotations
-
 from dataclasses import asdict
 from time import monotonic
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+from ..common.api import Log, Record, Send, Stream
 from ..common.designs import design_records
+from .adjoint import sensitivities
 from .case import CHAMBER_LIMITS, LIMITS, Case, Chamber
 from .designs import designs
 from .train import Train, build
 
-if TYPE_CHECKING:  # server imports this module
-    from ..server import Log, Record, Send, Stream
-
 TITLE = "Granulator"
-ROUTES = ("run",)
+ROUTES = ("run", "adjoint")
 
 
 def defaults() -> Record:
@@ -42,9 +39,9 @@ def start(route: str, data: Any) -> Stream:
     Parameters
     ----------
     route : str
-        Path below <prefix>api/. Only "run" exists, so it is not read.
+        Run a case or differentiate one finite-time objective.
     data : Any
-        The parsed JSON case.
+        The parsed JSON case, or a case with its output and averaging window.
 
     Returns
     -------
@@ -57,6 +54,23 @@ def start(route: str, data: Any) -> Stream:
     ValueError
         If the case is not valid.
     """
+    if route == "adjoint":
+        if not isinstance(data, dict) or "case" not in data:
+            raise ValueError("Expected a sensitivity request with a case")
+        case = Case.read(data["case"])
+
+        def differentiate(send: Send, log: Log) -> None:
+            try:
+                for record in sensitivities(
+                    case, data.get("output", "d50"), data.get("window")
+                ):
+                    send(record)
+            except (ArithmeticError, ValueError, RuntimeError) as exc:
+                log("Adjoint failed: %s", exc)
+                send({"error": str(exc)})
+
+        return differentiate
+
     case = Case.read(data)
     run = build(case)
 

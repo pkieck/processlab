@@ -125,6 +125,9 @@ The guides list the routes and the records.
 
 ## Standalone page
 
+Install Node.js and run `npm ci` once before building or testing. The build uses esbuild
+to bundle each worker from its JavaScript imports.
+
 ```sh
 uv run python js/build.py           # standalone/processlab.html, all apps in tabs
 uv run python js/build.py --pages   # also one page per app

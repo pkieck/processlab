@@ -70,6 +70,73 @@ drying, continuous operation and weirs.
 
 The same cases are in [examples/granulator/](../examples/granulator).
 
+## Transient sensitivities
+
+After **Run simulation** finishes, open **Sensitivity** in the run monitor. Choose an
+output and a window, then click **Calculate sensitivities**. This repeats the completed
+case and runs a discrete adjoint backwards through it. Edits to the form take effect
+after the next simulation. **Results JSON** includes the selected objective, window,
+input values and slopes after calculation.
+
+A batch defaults to the final state. Continuous operation defaults to the last quarter
+of the run. Neither requires a steady bed. For the oscillating design, the default
+window covers hours 45 through 60. Try a longer window to see how much the result
+depends on where the cycle ends.
+
+| Output | How the window is used |
+| --- | --- |
+| Bed d₅₀, temperature, water loading, mass | Final value or time average of the linearly interpolated snapshots |
+| Bed d₅₀ standard deviation | Spread over time of the snapshot medians, with the same time weights as the mean |
+| Product mass | Total dry solids withdrawn in the window |
+| Product rate, recycle rate | Total dry solids in that stream divided by window duration |
+| Product d₅₀ | Median of the pooled product mass distribution, undefined without product |
+
+For a chamber train the bed mass covers the whole train. The other bed outputs describe
+the last chamber. Product and recycle use interval totals. If the window starts inside a
+reporting interval, it includes the corresponding fraction of the interval's withdrawals.
+Use a short enough snapshot interval to resolve oscillations. Changing this interval can
+also change the solver's time steps.
+
+The chart shows the local response per 1% increase in an input, as %/% or in the output
+unit per %. A zero input has no percentage increment and is omitted from the chart.
+The API returns derivatives per input unit. For example, to calculate how the pooled
+product median changes with mill size, run
+
+```python
+from processlab.granulator.adjoint import sensitivities
+from processlab.granulator.designs import designs
+
+case = designs()["oscillating"][2]
+for record in sensitivities(case, "product_d50", window=0.25):
+    if "sensitivities" in record:
+        slopes = record["sensitivities"]["gradients"]["product_d50"]
+        print(record["value"], slopes["mill_diameter"])
+```
+
+The same request goes to `POST /granulator/api/adjoint` as a JSON object with `case`,
+`output` and `window` (fraction of duration, zero for the final state). The response
+streams progress followed by the result or an error. Chamber inputs use one-based keys
+such as `1.spray`. The output keys are `d50`, `bed_temp`, `moisture`, `bed_mass`,
+`d50_std`, `product`, `product_rate`, `recycle_rate` and `product_d50`.
+
+### How to interpret a slope
+
+The forward pass saves a checkpoint per snapshot. The reverse pass replays one interval
+at a time, retaining accepted drying substeps and weir transfers only for that interval.
+It transposes the two growth stages, the active flux limiter, discharge, screening and
+chamber exchange. Drying and weir balances use transposed linear solves at the converged
+states. Small central differences of local residuals and feed distributions supply
+partial derivatives. Initial bed size, mass and temperature enter through the initial
+state as well.
+
+The derivative holds the step schedule fixed. A changed input can cause a different
+number of steps, move an outlet strip across a compartment boundary, switch the active
+flow limit or reverse flow in a gap. At such a switch a unique slope may not exist.
+At zero flow through a gap the derivative uses the forward donor. Check important slopes
+with several small perturbations and compare windows before extrapolating. A terminal
+sensitivity can grow as an oscillation shifts phase. A failed implicit solve cannot
+provide a valid gradient.
+
 ## Standalone page
 
 The **Granulator** tab of [processlab.html](../standalone/processlab.html) contains the

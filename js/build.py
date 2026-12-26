@@ -11,57 +11,13 @@ uv run python js/build.py --pages --no-tabs --out DIR --theme FILE.css
 import argparse
 import json
 import re
+import subprocess
 from pathlib import Path
 
 from processlab.server import APPS, WEB
 
 HERE = Path(__file__).parent
 OUTPUT = HERE.parent / "standalone"
-# Solver modules in dependency order. Each bundle is a plain concatenation in one scope.
-MODULES = {
-    "spraydryer": (
-        "common/case",
-        "common/numerics",
-        "common/gas",
-        "common/economics",
-        "spraydryer/case",
-        "spraydryer/mesh",
-        "spraydryer/transport",
-        "spraydryer/turbulence",
-        "spraydryer/flow",
-        "spraydryer/economics",
-        "spraydryer/dryer",
-        "spraydryer/newton",
-        "spraydryer/steady",
-        "spraydryer/worker",
-    ),
-    "granulator": (
-        "common/case",
-        "granulator/case",
-        "common/numerics",
-        "granulator/numerics",
-        "common/gas",
-        "granulator/physics",
-        "granulator/model",
-        "granulator/train",
-        "granulator/worker",
-    ),
-    "beltdryer": (
-        "common/case",
-        "beltdryer/case",
-        "common/numerics",
-        "beltdryer/numerics",
-        "common/gas",
-        "common/economics",
-        "beltdryer/economics",
-        "beltdryer/bdf",
-        "beltdryer/model",
-        "beltdryer/network",
-        "beltdryer/belt",
-        "beltdryer/adjoint",
-        "beltdryer/worker",
-    ),
-}
 # Page scripts that talk to the server, and what replaces them here.
 OFFLINE = {"../common/api.js": "common/api.js", "backend.js": "{app}/backend.js"}
 ENGINE = re.compile(r'(<span class="cpu">)[^<]*(</span>)')
@@ -86,24 +42,34 @@ def inert(text: str) -> str:
 
 
 def solver(app: str) -> str:
-    """Join the solver modules of an app into one worker script.
+    """Bundle the solver modules of an app into one worker script.
 
     Parameters
     ----------
     app : str
-        Name of the app, a key of MODULES.
+        Name of the app, a key of APPS.
 
     Returns
     -------
     str
-        The modules in dependency order, without import and export keywords.
+        A self-contained classic worker script.
+
+    Raises
+    ------
+    FileNotFoundError
+        If the project dependencies are missing.
     """
-    parts = []
-    for name in MODULES[app]:
-        text = (HERE / f"{name}.mjs").read_text()
-        text = re.sub(r"^import .*\n", "", text, flags=re.MULTILINE)
-        parts.append(re.sub(r"^export ", "", text, flags=re.MULTILINE))
-    return '"use strict";\n' + "\n".join(parts)
+    binary = HERE.parent / "node_modules/.bin/esbuild"
+    if not binary.is_file():
+        raise FileNotFoundError("Run npm ci in the repository root before building the workers")
+    return subprocess.run(
+        [binary, f"js/{app}/worker.mjs", "--bundle", "--format=iife"],
+        cwd=HERE.parent,
+        check=True,
+        stdout=subprocess.PIPE,
+        text=True,
+        timeout=30,
+    ).stdout
 
 
 def embed(name: str, kind: str, text: str) -> str:
@@ -166,7 +132,7 @@ def page(app: str, theme: str = "") -> str:
     Parameters
     ----------
     app : str
-        Name of the app, a key of MODULES.
+        Name of the app, a key of APPS.
     theme : str, optional
         Stylesheet text that follows the styles of the page and so overrides them.
 

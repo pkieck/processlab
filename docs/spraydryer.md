@@ -426,6 +426,8 @@ These closures have no experimental calibration.
 ## Steady state and gradients
 
 [steady.py](../processlab/spraydryer/steady.py) is a second solver for the same case files.
+[residual.py](../processlab/spraydryer/residual.py) evaluates the balances and
+[newton.py](../processlab/spraydryer/newton.py) solves them on one mesh.
 Instead of marching in time it solves all balances of all cells as one nonlinear
 system by Newton's method, and it is differentiable: one extra linear solve gives
 the derivative of any result with respect to every input.
@@ -593,7 +595,7 @@ the inputs for small changes. The exported results hold all derivatives under
 The chart draws whatever outputs and inputs `sensitivities` holds. To
 differentiate another output, add its name to `OUTPUTS` in
 [steady.py](../processlab/spraydryer/steady.py). A row in `metrics` of
-[app.js](../processlab/web/spraydryer/app.js) gives it a title and unit, and without one
+[charts.js](../processlab/web/spraydryer/charts.js) gives it a title and unit, and without one
 its name is shown as it is. The charts are drawn by
 [sensitivity.js](../processlab/web/common/sensitivity.js), which the belt dryer shares.
 

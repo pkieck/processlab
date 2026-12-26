@@ -15,6 +15,23 @@ from playwright.sync_api import expect, sync_playwright
 APPS = ("spraydryer", "granulator", "beltdryer")
 
 
+def check_interrupted_run(page):
+    """Reject both a missing final snapshot and a truncated record after a full run."""
+    frame = page.frame_locator("#frame-granulator")
+    for partial in (False, True):
+
+        def interrupt(route, partial=partial):
+            body = route.fetch().body()
+            body = body + b'{"error":' if partial else body.splitlines(keepends=True)[0]
+            route.fulfill(body=body, content_type="application/x-ndjson")
+
+        page.route("**/granulator/api/run", interrupt, times=1)
+        frame.locator("#run").click()
+        expect(frame.locator("#status")).to_have_text("Failed", timeout=60_000)
+        expect(frame.locator("#message")).to_have_text("Incomplete stream")
+        expect(frame.locator("#saveResults")).to_be_disabled()
+
+
 def check(page, folder):
     """Run every tab, then confirm that results outlast a change of tab."""
     errors = []
@@ -50,6 +67,8 @@ def check(page, folder):
     expect(page.locator("#frame-beltdryer")).to_be_hidden()
     if folder:
         page.screenshot(path=folder / "back.png")
+    if page.url.startswith("http"):
+        check_interrupted_run(page)
     assert not errors, errors
 
 

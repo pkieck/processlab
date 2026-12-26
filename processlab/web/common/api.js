@@ -18,7 +18,10 @@ const api = (()=>{
     let buffer = "";
     while (true) {
       const {done,value} = await reader.read();
-      if (done) return;
+      if (done) {
+        if (buffer) throw Error("Incomplete stream");
+        return;
+      }
       const lines = (buffer+value).split("\n");
       buffer = lines.pop();
       for (const line of lines) yield JSON.parse(line);

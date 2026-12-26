@@ -7,6 +7,8 @@ plug flow: a liquid film covers a fraction of the surface, the degree of wetting
 """
 
 from collections.abc import Callable, Iterator
+from copy import copy
+from dataclasses import dataclass
 from math import ceil, log, pi
 from typing import Any
 
@@ -14,6 +16,7 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy.special import ndtr
 
+from ..common.transient import Rates, Step
 from ..gas import (
     CA,
     CL,
@@ -48,12 +51,13 @@ Array = NDArray[np.float64]
 
 
 def implicit(
-    rates: Callable[[float, Array], Array],
+    rates: Rates,
     time: float,
     start: Array,
     dt: float,
     scale: Array,
     depth: int = 0,
+    trace: list[Step] | None = None,
 ) -> Array:
     """One backward Euler step of y' = rates(time, y), solved by Newton's method.
 
@@ -74,6 +78,8 @@ def implicit(
         Smallest magnitude of each state, for the perturbation and the tolerance.
     depth : int
         Number of times the step has been halved.
+    trace : list, optional
+        Append accepted times (s), step lengths (s) and states for reverse replay.
 
     Returns
     -------
@@ -96,11 +102,13 @@ def implicit(
         change = np.linalg.solve(jacobian, -residual)
         y += change
         if np.all(np.abs(change) <= 1e-10 * np.maximum(np.abs(y), scale)):
+            if trace is not None:
+                trace.append((time, dt, y))
             return y
     if depth > 20:
         raise ArithmeticError("The bed heat and water balance did not converge")
-    half = implicit(rates, time - dt / 2, start, dt / 2, scale, depth + 1)
-    return implicit(rates, time, half, dt / 2, scale, depth + 1)
+    half = implicit(rates, time - dt / 2, start, dt / 2, scale, depth + 1, trace)
+    return implicit(rates, time, half, dt / 2, scale, depth + 1, trace)
 
 
 def limited(count: Array) -> Array:
@@ -124,6 +132,26 @@ def limited(count: Array) -> Array:
     return count[:-1] + 0.5 * sign * slope
 
 
+@dataclass
+class Moments:
+    """Independent bed properties for evaluating the gas at fixed particle counts."""
+
+    mass: float  # kg
+    area: float  # m²
+    temp: float  # °C
+
+
+@dataclass
+class BedStep:
+    """One split step with the drying trace and the state before discharge."""
+
+    index: int
+    before: "Granulator"
+    dt: float
+    steps: list[Step]
+    grown: "Granulator | None" = None
+
+
 class Granulator:
     """A batch or continuous bed in one round vessel.
 
@@ -134,6 +162,7 @@ class Granulator:
     """
 
     def __init__(self, case: Case) -> None:
+        self.moments: Moments | None = None
         c = self.case = case
         top = c.max_diameter * 1e-6
         if c.grid == "geometric":
@@ -209,6 +238,22 @@ class Granulator:
         self.throttled = False
         self.last = dict(self.totals), 0.0, self.product_count.copy()
 
+    def snapshot(self) -> "Granulator":
+        """Copy the evolving bed state, sharing the fixed case and size grid.
+
+        Returns
+        -------
+        Granulator
+            Independent checkpoint for advancing or replaying the bed.
+        """
+        bed = copy(self)
+        bed.count = self.count.copy()
+        bed.water = self.water.copy()
+        bed.energy = self.energy.copy()
+        bed.product_count = self.product_count.copy()
+        bed.totals = self.totals.copy()
+        return bed
+
     def shares(self, mean: float, spread: float) -> Array:
         """Mass fraction per size class of a normal distribution in µm, cut to the grid.
 
@@ -256,6 +301,8 @@ class Granulator:
         float
             Mass (kg).
         """
+        if self.moments is not None:
+            return self.moments.mass
         return float(self.count @ self.m)
 
     @property
@@ -267,6 +314,8 @@ class Granulator:
         float
             Surface (m²).
         """
+        if self.moments is not None:
+            return self.moments.area
         return float(pi * self.count @ self.d**2)
 
     @property
@@ -278,6 +327,8 @@ class Granulator:
         float
             Diameter (m).
         """
+        if self.moments is not None:
+            return 6 * self.solids / (self.case.particle_density * self.surface)
         return float((self.count @ self.d**3) / (self.count @ self.d**2))
 
     @property
@@ -289,6 +340,8 @@ class Granulator:
         float
             Solids temperature (°C).
         """
+        if self.moments is not None:
+            return self.moments.temp
         heat = self.solids * self.case.heat_capacity + self.water.sum() * CL
         return float(self.energy.sum() / heat)
 
@@ -470,13 +523,15 @@ class Granulator:
             gas_temp[k], humidity[k] = air_temp, vapour
         return rate, heat, wetting, gas_temp, humidity
 
-    def dry(self, dt: float) -> None:
-        """Advance the water and enthalpy of each compartment while the solids grow.
+    def _balances(self) -> tuple[Rates, Array]:
+        """Freeze the gas and feed for one growth step.
 
-        Parameters
-        ----------
-        dt : float
-            Step length (s).
+        Returns
+        -------
+        callable
+            Balance rates in kg/s and W.
+        ndarray
+            Feed heat per compartment (W).
         """
         c = self.case
         n = c.compartments
@@ -543,11 +598,25 @@ class Granulator:
             out[2 * n], out[2 * n + 1], out[2 * n + 2] = rate.sum(0), net.sum(0), wall.sum(0)
             return out
 
+        return rates, feed_heat
+
+    def dry(self, dt: float, trace: list[Step] | None = None) -> None:
+        """Advance the water and enthalpy of each compartment while the solids grow.
+
+        Parameters
+        ----------
+        dt : float
+            Step length (s).
+        trace : list, optional
+            Accepted implicit steps for the reverse sweep.
+        """
+        n = self.case.compartments
+        rates, feed_heat = self._balances()
         y = np.concatenate([self.water, self.energy, np.zeros(3)])
         scale = np.concatenate([np.full(n, 1e-6), np.full(n, 1.0), [1e-6, 1.0, 1.0]])
         steps = ceil(dt / DRYING_STEP)
         for i in range(steps):
-            y = implicit(rates, (i + 1) * dt / steps, y, dt / steps, scale)
+            y = implicit(rates, (i + 1) * dt / steps, y, dt / steps, scale, trace=trace)
         water = y[:n]
         self.water, self.energy = np.maximum(water, 0), y[n : 2 * n].copy()
         for key, amount in (
@@ -705,15 +774,17 @@ class Granulator:
         self.totals["moved_water"] += water
         self.totals["moved_heat"] += heat
 
-    def substep(self, dt: float) -> None:
+    def substep(self, dt: float, event: BedStep | None = None) -> None:
         """Advance drying, growth, nuclei supply and discharge by one step.
 
         Parameters
         ----------
         dt : float
             Step length (s).
+        event : BedStep, optional
+            Accepted implicit steps for the reverse sweep.
         """
-        self.dry(dt)
+        self.dry(dt, event.steps if event else None)
         deposit = (1 - self.dust + self.stuck * self.dust) * self.spray_solids
         first, g1, _ = self.grow(self.count, deposit)
         second, g2, _ = self.grow(self.count + dt * first, deposit)
@@ -726,17 +797,25 @@ class Granulator:
         self.totals["sprayed"] += self.spray_solids * dt
         self.totals["seeds"] += self.seed_feed * dt
         if self.discharging:
+            if event:
+                event.grown = self.snapshot()
             self.discharge(dt)
         self.time += dt
         self.steps += 1
 
-    def advance(self, until: float) -> None:
+    def advance(
+        self, until: float, record: Callable[[BedStep], None] | None = None, index: int = 0
+    ) -> None:
         """Integrate to a time in s with growth steps below the CFL limit.
 
         Parameters
         ----------
         until : float
             End time (s).
+        record : callable, optional
+            Receive each accepted split step during replay.
+        index : int, optional
+            Chamber index in the train.
         """
         while until - self.time > 1e-9:
             deposit = (1 - self.dust + self.stuck * self.dust) * self.spray_solids
@@ -744,7 +823,12 @@ class Granulator:
             dt = until - self.time
             if pace > 0:
                 dt /= ceil(dt * pace / CFL)
-            self.substep(dt)
+            if record is None:
+                self.substep(dt)
+            else:
+                event = BedStep(index, self.snapshot(), dt, [])
+                self.substep(dt, event)
+                record(event)
 
     def quantile(self, count: Array, q: float) -> float | None:
         """Diameter (µm) below which a mass share q lies.

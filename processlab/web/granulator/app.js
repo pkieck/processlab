@@ -459,9 +459,87 @@ function setStatus(text,busy) {
   $("status").dataset.busy = busy;
 }
 
+const objectives = {
+  d50:["Bed d₅₀","µm",1],bed_temp:["Bed temperature","°C",1],
+  moisture:["Water loading","kg/kg",1],bed_mass:["Bed mass","kg",1],
+  product:["Product mass","kg",1],product_rate:["Product rate","kg/h",1],
+  product_d50:["Product d₅₀","µm",1],recycle_rate:["Recycle rate","kg/h",1],
+  d50_std:["Bed d₅₀ std. dev.","µm",1]
+};
+let slopes;
+
+function resetSlopes() {
+  slopes = null;
+  $("objectiveValue").textContent = "";
+  $("sensitivityChart").hidden = true;
+  const key = $("objective").value;
+  const product = key.startsWith("product") || key==="recycle_rate" || key==="d50_std";
+  $("window").options[0].disabled = product;
+  if (product && !$("window").selectedIndex) $("window").value = "0.25";
+}
+
+function setupSlopes() {
+  $("objective").replaceChildren();
+  for (const [value,[title]] of Object.entries(objectives)) {
+    if (!continuous(used) && value.startsWith("product")) continue;
+    if (value==="recycle_rate" && !cycle(used)) continue;
+    const suffix = train(used) && ["bed_temp","d50","moisture","d50_std"].includes(value) ? " · last chamber" : "";
+    $("objective").append(el("option",{value},title+suffix));
+  }
+  $("window").value = continuous(used) ? "0.25" : "0";
+  resetSlopes();
+  $("sensitivityPanel").hidden = false;
+}
+
+function drawSlopes() {
+  if (!slopes) return;
+  const choice = $("objective").value, data = slopes.sensitivities;
+  const label = name=>{
+    const parts = name.split("."), field = parts.pop();
+    const specs = parts.length ? CHAMBER : [...Object.values(FORMS).flat(),...CHAMBERS];
+    const title = specs.find(s=>s.key===field)?.label ?? field;
+    return parts.length ? used.chambers[Number(parts[0])-1].name+" · "+title : title;
+  };
+  $("sensitivityChart").hidden = false;
+  sensitivity.draw({data,outputs:objectives,results:{[choice]:slopes.value},choice,
+    mode:$("scaleMode").value,label,method:data.method});
+}
+
+async function differentiate() {
+  if (controller) { controller.abort(); return; }
+  resetSlopes();
+  const output = $("objective").value, window = Number($("window").value);
+  controller = new AbortController();
+  $("adjoint").textContent = "■   Stop";
+  for (const id of ["run","objective","window"]) $(id).disabled = true;
+  try {
+    for await (const record of backend.adjoint({case:used,output,window},controller.signal)) {
+      if (record.error) throw Error(record.error);
+      if (record.sensitivities) {
+        slopes = record;
+        $("objectiveValue").textContent = fmt(record.value,5)+" "+objectives[output][1];
+        drawSlopes();
+      } else {
+        const forward = record.progress<0.5;
+        $("objectiveValue").textContent = (forward ? "Forward run " : "Reverse sweep ")+
+          Math.round((record.progress-(forward ? 0 : 0.5))*200)+"%";
+      }
+    }
+    if (!slopes) throw Error("Incomplete stream");
+  } catch (error) {
+    $("objectiveValue").textContent = error.name==="AbortError" ? "Stopped" : error.message;
+  } finally {
+    controller = null;
+    $("adjoint").textContent = "Calculate sensitivities";
+    for (const id of ["run","objective","window"]) $(id).disabled = false;
+  }
+}
+
 async function run() {
   if (controller) { controller.abort(); return; }
   note();
+  $("sensitivityPanel").hidden = true;
+  slopes = null;
   controller = new AbortController();
   $("run").textContent = "■   Stop";
   setStatus("Running",true);
@@ -471,7 +549,12 @@ async function run() {
     for await (const record of backend.run(current,controller.signal)) {
       if (record.error) throw Error(record.error);
       if (record.grid) {
-        if (first) { frames = []; first = false; $("chamber").replaceChildren(); }
+        if (first) {
+          $("saveResults").disabled = true;
+          frames = [];
+          first = false;
+          $("chamber").replaceChildren();
+        }
         grid = record.grid; used = record.case;
         continue;
       }
@@ -482,7 +565,11 @@ async function run() {
       $("time").disabled = $("play").disabled = false;
       if (!pending) { pending = true; requestAnimationFrame(()=>{ pending = false; draw(); }); }
     }
+    const end = frames.at(-1)?.time;
+    if (first || !Number.isFinite(end) || Math.abs(end-used.duration)>1e-8)
+      throw Error("Incomplete stream");
     setStatus("Complete",false);
+    setupSlopes();
     $("saveResults").disabled = false;
   } catch (error) {
     if (error.name!=="AbortError") note(error.message);
@@ -521,12 +608,15 @@ async function start() {
   $("design").onchange = ()=>useCase(defaults.designs[$("design").value].case,$("design").value);
   $("reset").onclick = ()=>useCase(defaults.designs.batch.case,"batch");
   $("run").onclick = run;
+  $("adjoint").onclick = differentiate;
+  $("objective").onchange = $("window").onchange = resetSlopes;
+  $("scaleMode").onchange = drawSlopes;
   $("play").onclick = play;
   $("time").oninput = draw;
   for (const id of ["view","chamber","showStart","showProduct","logAxis"]) $(id).onchange = draw;
   addEventListener("resize",draw);
   $("save").onclick = ()=>ui.download("granulator-case.json",current);
-  $("saveResults").onclick = ()=>ui.download("granulator-results.json",{case:used,grid,frames});
+  $("saveResults").onclick = ()=>ui.download("granulator-results.json",{case:used,grid,frames,...(slopes ? {adjoint:slopes} : {})});
   $("load").onclick = ()=>$("file").click();
   $("file").onchange = async ()=>{
     try {

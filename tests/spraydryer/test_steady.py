@@ -35,6 +35,22 @@ def sprayed():
     return case, mesh, Steady(mesh, case).solve()
 
 
+def test_frame_uses_one_evaluation(sprayed, monkeypatch):
+    """The scalar report and the fields come from the same evaluation."""
+    _, _, steady = sprayed
+    evaluate = steady.evaluate
+    calls = []
+
+    def track(x, v=None):
+        calls.append(x)
+        return evaluate(x, v)
+
+    monkeypatch.setattr(steady, "evaluate", track)
+    frame = steady.frame()
+    assert len(calls) == 1
+    assert "temperature" in frame and "temperature" in frame["fields"]
+
+
 def test_upwind_balance_matches_transient_operator():
     """The steady balance equals that of the transient operator."""
     torch.manual_seed(1)

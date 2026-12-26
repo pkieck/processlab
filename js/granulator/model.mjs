@@ -8,7 +8,7 @@ import {minimumFluidization,terminal} from "./physics.mjs";
 
 export const HOUR = 3600;
 const CFL = 0.4, STRIPS = 24, DRYING_STEP = 30;
-const vector = (length,fn)=>Float64Array.from({length},(_,i)=>fn(i));
+export const vector = (length,fn)=>Float64Array.from({length},(_,i)=>fn(i));
 const microns = values=>Array.from(values,x=>x*1e6);
 
 /** Both a vessel and a chamber train accumulate the product between reports. */
@@ -19,6 +19,14 @@ export class Production {
     this.totals = {product:0,recycled:0,milled:0};
     this.productCount = new Float64Array(c.classes);
     this.last = {time:0,totals:{...this.totals},count:this.productCount.slice()};
+  }
+
+  /** Share the case and fixed grid, copy all values mutated by advance. */
+  snapshot() {
+    const run = Object.assign(Object.create(Object.getPrototypeOf(this)),this);
+    run.productCount = this.productCount.slice();
+    run.totals = {...this.totals};
+    return run;
   }
 
   production(bed) {
@@ -95,13 +103,22 @@ export class Granulator extends Production {
     this.throttled = false;
   }
 
+  snapshot() {
+    const bed = super.snapshot();
+    bed.count = this.count.slice();
+    bed.water = this.water.slice();
+    bed.energy = this.energy.slice();
+    return bed;
+  }
+
   grid() {
     return {diameters:microns(this.d),edges:microns(this.edges),widths:microns(this.width)};
   }
 
-  get solids() { return dot(this.count,this.m); }
+  get solids() { return this.moments?.mass ?? dot(this.count,this.m); }
 
   get surface() {
+    if (this.moments) return this.moments.area;
     let area = 0;
     for (let i=0;i<this.d.length;i++) area += Math.PI*this.count[i]*this.d[i]**2;
     return area;
@@ -112,6 +129,7 @@ export class Granulator extends Production {
   }
 
   get temperature() {
+    if (this.moments) return this.moments.temp;
     return sum(this.energy)/(this.solids*this.case.heat_capacity+sum(this.water)*CL);
   }
 
@@ -204,7 +222,7 @@ export class Granulator extends Production {
       gas_temp:Array(n),gas_humidity:Array(n)};
   }
 
-  dry(dt) {
+  dryingRates() {
     const c = this.case, n = c.compartments, solids = this.solids, surface = this.surface;
     const gas = this.flow(), {spread} = this.deposition(gas);
     const landing = spread.map(v=>(1-c.overspray)*v);
@@ -238,12 +256,17 @@ export class Granulator extends Production {
       out[2*n+2] = wallHeat;
     };
 
+    return {rates,feedHeat};
+  }
+
+  dry(dt,trace) {
+    const n = this.case.compartments, {rates,feedHeat} = this.dryingRates();
     let y = new Float64Array(2*n+3);
     y.set(this.water);
     y.set(this.energy,n);
     const scale = vector(y.length,i=>i<n || i===2*n ? 1e-6 : 1);
     const steps = Math.ceil(dt/DRYING_STEP);
-    for (let i=0;i<steps;i++) y = implicit(rates,(i+1)*dt/steps,y,dt/steps,scale);
+    for (let i=0;i<steps;i++) y = implicit(rates,(i+1)*dt/steps,y,dt/steps,scale,0,trace);
     let correction = 0;
     for (let k=0;k<n;k++) {
       this.water[k] = Math.max(y[k],0);
@@ -359,29 +382,38 @@ export class Granulator extends Production {
     return (1-this.dust+this.stuck*this.dust)*this.spraySolids;
   }
 
-  advance(until) {
+  advance(until,record,k=0) {
     while (until-this.time>1e-9) {
       const {pace} = this.grow(this.count,this.deposit);
       let dt = until-this.time;
       if (pace>0) dt /= Math.ceil(dt*pace/CFL);
       if (!(this.time+dt>this.time)) throw Error("Growth time step too small");
-      this.dry(dt);
-      const first = this.grow(this.count,this.deposit);
-      const second = this.grow(this.count.map((v,i)=>v+dt*first.change[i]),this.deposit);
-      this.growthRate = (first.speed+second.speed)/2;
-      this.layer += this.growthRate*dt/2;
-      const born = ((this.kept-this.stuck)*this.dust*this.spraySolids+this.seedFeed)*dt;
-      for (let i=0;i<this.count.length;i++) {
-        this.count[i] += dt/2*(first.change[i]+second.change[i]);
-        this.count[i] += born*this.nuclei[i];
-      }
-      this.totals.dust_lost += (1-this.kept)*this.dust*this.spraySolids*dt;
-      this.totals.sprayed += this.spraySolids*dt;
-      this.totals.seeds += this.seedFeed*dt;
-      if (this.discharging) this.discharge(dt);
-      this.time += dt;
-      this.steps++;
+      const event = record && {k,before:this.snapshot(),dt,trace:[]};
+      this.substep(dt,event);
+      if (record) record(event);
     }
+  }
+
+  substep(dt,event) {
+    this.dry(dt,event?.trace);
+    const first = this.grow(this.count,this.deposit);
+    const second = this.grow(this.count.map((v,i)=>v+dt*first.change[i]),this.deposit);
+    this.growthRate = (first.speed+second.speed)/2;
+    this.layer += this.growthRate*dt/2;
+    const born = ((this.kept-this.stuck)*this.dust*this.spraySolids+this.seedFeed)*dt;
+    for (let i=0;i<this.count.length;i++) {
+      this.count[i] += dt/2*(first.change[i]+second.change[i]);
+      this.count[i] += born*this.nuclei[i];
+    }
+    this.totals.dust_lost += (1-this.kept)*this.dust*this.spraySolids*dt;
+    this.totals.sprayed += this.spraySolids*dt;
+    this.totals.seeds += this.seedFeed*dt;
+    if (this.discharging) {
+      if (event) event.grown = this.snapshot();
+      this.discharge(dt);
+    }
+    this.time += dt;
+    this.steps++;
   }
 
   quantile(count,q) {

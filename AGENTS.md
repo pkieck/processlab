@@ -26,6 +26,7 @@ respect. `CLAUDE.md` is a link to this file.
 
 ```sh
 uv sync                                  # install, compile native/sweep.cpp
+npm ci                                   # install esbuild for builds and tests
 uv run processlab --port 8765            # server with all apps
 uv run python js/build.py                # rebuild standalone/processlab.html
 uv run pytest tests/<app>                # tests of one app
@@ -82,10 +83,9 @@ model changes on coarse grids, for example 8 × 16 cells for the spray dryer.
 
 Every solver exists in Python and in JavaScript, and `tests/<app>/test_standalone.py`
 compares them. A change to a model goes into both in the same commit, including
-defaults, limits and error messages. `js/build.py` joins the modules of an app into one
-scope by removing `import` lines and `export` keywords. So imports are one line each, there
-are no re-exports and no default exports, and a name is defined once per app. List a new
-module in `MODULES` in dependency order.
+defaults, limits and error messages. `js/build.py` bundles each worker with esbuild.
+Import dependencies from the modules that use them. The worker entry point is
+`js/<app>/worker.mjs`.
 
 ### The apps stay separate, their conventions stay equal
 
@@ -152,7 +152,7 @@ old saved workspaces: when a field goes, remove it everywhere, without a fallbac
    (`TITLE`, `ROUTES`, `defaults()`, `start()`), and its name in `APPS`.
 2. Page `processlab/web/<app>/` built on `common/`, with `data-app="<app>"`.
 3. Tab and frame in `processlab/web/index.html`.
-4. Solver `js/<app>/` with `backend.js` and `worker.mjs`, and its modules in `MODULES`.
+4. Solver `js/<app>/` with `backend.js` and a `worker.mjs` that imports its solver modules.
 5. Tests in `tests/<app>/` for the model, the server routes and the standalone solver, and
    the app in `tests/browser_shell.py`.
 6. Guide `docs/<app>.md` and a row in the README.

@@ -1,7 +1,10 @@
 /* Styles of the granulator page on top of common/base.css. */
 #field { max-width: 66% }
-#tornado { max-height: 190px }
-#tornado text { font-size: 9.5px; fill: currentColor }
+#sensitivityPanel .row { margin: 8px 0 }
+#sensitivityPanel small { display: block; color: var(--muted) }
+#sensitivityInfo { min-height: 3em }
+#tornado { width: 100%; margin: 6px auto }
+#tornado text { font-size: 11px; fill: currentColor }
 @media(max-width: 720px) {
   .subtitle,.cpu { display: none }
   header { gap: 5px; padding: 12px 2%; flex-wrap: wrap }

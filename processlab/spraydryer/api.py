@@ -1,9 +1,9 @@
 """Spray dryer behind the shared server. One POST streams the mesh and successive snapshots."""
 
-from collections.abc import Callable
 from time import monotonic
 from typing import Any
 
+from ..common.api import Log, Record, Send, Stream
 from ..common.designs import design_records
 from .case import LIMITS, Case
 from .designs import designs, starting_case
@@ -16,7 +16,7 @@ ROUTES = ("mesh", "run", "run?progress=1", "steady")
 PROGRESS_INTERVAL = 0.3
 
 
-def defaults() -> dict[str, Any]:
+def defaults() -> Record:
     """Collect the starting case, input limits and designs, shared with the standalone build.
 
     Returns
@@ -32,9 +32,7 @@ def defaults() -> dict[str, Any]:
     }
 
 
-def start(
-    route: str, data: Any
-) -> dict[str, Any] | Callable[[Callable[[dict[str, Any]], None], Callable[..., None]], None]:
+def start(route: str, data: Any) -> Record | Stream:
     """Check a case. Return the mesh for a preview, or the function that streams a run.
 
     Parameters
@@ -63,7 +61,7 @@ def start(
     steady = route == "steady"
     live = route == "run?progress=1"
 
-    def stream(send: Callable[[dict[str, Any]], None], log: Callable[..., None]) -> None:
+    def stream(send: Send, log: Log) -> None:
         begin = last = monotonic()
         send(header | ({"steady": True} if steady else {}))
         log(

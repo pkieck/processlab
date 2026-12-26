@@ -336,7 +336,7 @@ def test_build_is_self_contained(tmp_path):
     embedded = re.search(r'<script id="embedded-defaults"[^>]*>(.*?)</script>', html, re.DOTALL)
     assert json.loads(embedded[1]) == json.loads(json.dumps(DEFAULTS))
     if shutil.which("node"):
-        # Concatenated modules share one scope. Duplicate names fail to parse.
+        # The offline worker must parse as a classic script.
         path = tmp_path / "solver.js"
         path.write_text(solver("spraydryer"))
         subprocess.run(["node", "--check", str(path)], check=True, timeout=20)

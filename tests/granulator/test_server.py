@@ -102,3 +102,16 @@ def test_chamber_run_ends_without_a_server_error(request_json, capfd):
     assert "error" not in last
     log = capfd.readouterr().err
     assert "Completed" in log and "Traceback" not in log
+
+
+def test_adjoint_route(request_json):
+    """Stream progress and the final sensitivities separately from simulation frames."""
+    data = {"case": {"duration": 0.05}, "output": "bed_mass"}
+    records = list(map(json.loads, request_json("/api/adjoint", data).splitlines()))
+    assert records[0]["progress"] == 0.5
+    assert records[-1]["value"] == pytest.approx(15.3)
+    assert records[-1]["sensitivities"]["gradients"]["bed_mass"]["spray"] == pytest.approx(
+        0.015
+    )
+    for invalid in ({"window": "all"}, {"output": "missing"}, {"output": "product"}):
+        assert "error" in json.loads(request_json("/api/adjoint", data | invalid))
