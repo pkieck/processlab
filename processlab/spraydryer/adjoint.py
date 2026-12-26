@@ -12,13 +12,14 @@ The gradient is dJ/dinputs + (dF/dinputs)' w, for all inputs at once.
 
 import argparse
 import json
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Self
 
 import torch
 
+from ..common.autograd import fixed_point_gradient
 from .case import Atomizer, Case, GasInlet, Wall
 from .mesh import FP, build_mesh
 from .model import Dryer
@@ -322,63 +323,17 @@ class Adjoint:
             out = self.outputs()
             target = out[output] if isinstance(output, str) else output(out)
         self._set(settled)
-        direct = _grad(target, [*leaves.values(), *inputs])
-        direct, explicit = direct[: len(keys)], torch.stack(direct[len(keys) :])
-
-        ends = [end[k] for k in keys]
-        sources = [*(start[k] for k in keys), *inputs]
-        weights, last, changes = direct, explicit, []
-        window = 50
-        for sweep in range(1, limit + 1):
-            # (dF/ds)' w and (dF/dinputs)' w, one backward pass through the step.
-            back = _grad(ends, sources, weights)
-            gradient = explicit + torch.stack(back[len(keys) :])
-            weights = [a + b for a, b in zip(direct, back, strict=False)]
-            change = ((gradient - last).abs() / gradient.abs().clamp_min(1e-300)).max().item()
-            if not change < float("inf"):
-                raise ArithmeticError("Non-finite gradient of the time step.")
-            last = gradient
-            changes.append(change)
-            if log is not None and sweep % 100 == 0:
-                log(f"{sweep:6d}  change {change:.3e}")
-            if sweep > window:
-                # The changes shrink by a steady factor. Sum what is still to come.
-                factor = (change / max(changes[-1 - window], 1e-300)) ** (1 / window)
-                if change == 0 or (factor < 1 and change * factor / (1 - factor) < tolerance):
-                    break
-        else:
-            raise ArithmeticError(
-                f"The adjoint did not settle in {limit} sweeps. The flow may be unsteady."
-            )
-        self.sweeps = sweep
+        gradient, self.sweeps = fixed_point_gradient(
+            target,
+            list(leaves.values()),
+            inputs,
+            ([start[k] for k in keys], [end[k] for k in keys]),
+            tolerance=tolerance,
+            limit=limit,
+            failure=f"The adjoint did not settle in {limit} sweeps. The flow may be unsteady.",
+            log=log,
+        )
         return dict(zip(names, gradient.tolist(), strict=True))
-
-
-def _grad(
-    outputs: torch.Tensor | Sequence[torch.Tensor],
-    inputs: Sequence[torch.Tensor],
-    weights: Sequence[torch.Tensor] | None = None,
-) -> list[torch.Tensor]:
-    """Reverse sweep that keeps the graph and returns zeros for what is not reached.
-
-    Parameters
-    ----------
-    outputs : torch.Tensor or sequence of torch.Tensor
-        What to differentiate.
-    inputs : sequence of torch.Tensor
-        What to differentiate with respect to.
-    weights : sequence of torch.Tensor, optional
-        Weight of each output. Needed for non-scalar outputs.
-
-    Returns
-    -------
-    list of torch.Tensor
-        One gradient per input.
-    """
-    grads = torch.autograd.grad(
-        outputs, inputs, weights, retain_graph=True, allow_unused=True, materialize_grads=True
-    )
-    return list(grads)
 
 
 def main() -> None:

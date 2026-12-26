@@ -1,24 +1,11 @@
 // Transient low-Mach axisymmetric Navier–Stokes, ported from flow.py and linear.py.
 // The gas is an ideal gas at ambient pressure. Faces carry mass fluxes, so the
 // pressure equation keeps constant coefficients while the density varies.
+import {GRAVITY,density,viscosity} from "../common/gas.mjs";
 import {gasInlets} from "./case.mjs";
-import {sum} from "./mesh.mjs";
+import {sum} from "../common/numerics.mjs";
 import {divergence,operator} from "./transport.mjs";
 import {KEpsilon} from "./turbulence.mjs";
-
-export const PRESSURE = 101325, GRAVITY = 9.81;
-const GAS_CONSTANT = 287.05;  // dry air, J/(kg K)
-
-/** Humid air density (kg/m³) at 1 atm from temperature (°C) and kg vapour/kg dry air. */
-export function density(temperature,humidity) {
-  return PRESSURE*(1+humidity)/(GAS_CONSTANT*(temperature+273.15)*(1+humidity/0.622));
-}
-
-/** Air dynamic viscosity (Pa s) from gas temperature (°C), Sutherland's law. */
-export function viscosity(temperature) {
-  const kelvin = temperature+273.15, t = kelvin/273;
-  return 1.716e-5*t*Math.sqrt(t)*(273+111)/(kelvin+111);
-}
 
 class Geometry {
   constructor(m) {

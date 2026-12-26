@@ -6,6 +6,7 @@ from dataclasses import asdict
 from time import monotonic
 from typing import TYPE_CHECKING, Any
 
+from ..common.designs import design_records
 from .case import CHAMBER_LIMITS, LIMITS, Case, Chamber
 from .designs import designs
 from .train import Train, build
@@ -26,16 +27,12 @@ def defaults() -> Record:
         The default case and chamber, the limits of both and the designs by key, as
         JSON data.
     """
-    presets = {
-        key: {"name": name, "description": description, "case": case.json()}
-        for key, (name, description, case) in designs().items()
-    }
     return {
         "case": Case().json(),
         "chamber": asdict(Chamber()),
         "limits": LIMITS,
         "chamber_limits": CHAMBER_LIMITS,
-        "designs": presets,
+        "designs": design_records(designs()),
     }
 
 

@@ -20,6 +20,10 @@ OUTPUT = HERE.parent / "standalone"
 # Solver modules in dependency order. Each bundle is a plain concatenation in one scope.
 MODULES = {
     "spraydryer": (
+        "common/case",
+        "common/numerics",
+        "common/gas",
+        "common/economics",
         "spraydryer/case",
         "spraydryer/mesh",
         "spraydryer/transport",
@@ -32,6 +36,7 @@ MODULES = {
         "spraydryer/worker",
     ),
     "granulator": (
+        "common/case",
         "granulator/case",
         "common/numerics",
         "granulator/numerics",
@@ -42,10 +47,12 @@ MODULES = {
         "granulator/worker",
     ),
     "beltdryer": (
+        "common/case",
         "beltdryer/case",
         "common/numerics",
         "beltdryer/numerics",
         "common/gas",
+        "common/economics",
         "beltdryer/economics",
         "beltdryer/bdf",
         "beltdryer/model",

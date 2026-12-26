@@ -1,8 +1,9 @@
 """Public case format. Flows in kg/h, times in h, diameters in µm, temperatures in °C."""
 
 from dataclasses import asdict, dataclass, field, fields
-from math import isfinite
 from typing import Any
+
+from ..common.case import case_object, number
 
 MODES = ("batch", "continuous")
 DISCHARGES = ("classifier", "screen-mill", "weir")
@@ -132,12 +133,10 @@ class Case:
         ValueError
             If data is not a dict, has an unknown field or fails a check.
         """
-        if not isinstance(data, dict) or not all(isinstance(k, str) for k in data):
-            raise ValueError("Expected a case object")
+        data = case_object(data)
         unknown = set(data) - {f.name for f in fields(cls)}
         if unknown:
             raise ValueError(f"Unknown case field {min(unknown)}")
-        data = data.copy()
         if "chambers" in data:
             if not isinstance(data["chambers"], list):
                 raise ValueError("Expected a list of chambers")
@@ -177,13 +176,7 @@ class Case:
             if chamber.weir not in WEIRS:
                 raise ValueError(f"{chamber.name} weir must be overflow or underflow")
             for key, (lo, hi) in CHAMBER_LIMITS.items():
-                value = getattr(chamber, key)
-                if (
-                    type(value) not in (int, float)
-                    or not isfinite(value)
-                    or not lo <= value <= hi
-                ):
-                    raise ValueError(f"{chamber.name} {key} must be between {lo} and {hi}")
+                number(f"{chamber.name} {key}", getattr(chamber, key), lo, hi)
             if chamber.weir_height >= self.height:
                 raise ValueError(f"{chamber.name} weir must be lower than the vessel")
         if self.chambers[-1].weir != "overflow":
@@ -209,9 +202,7 @@ class Case:
         if self.grid not in GRIDS:
             raise ValueError("grid must be linear or geometric")
         for key, (lo, hi) in LIMITS.items():
-            value = getattr(self, key)
-            if type(value) not in (int, float) or not isfinite(value) or not lo <= value <= hi:
-                raise ValueError(f"{key} must be between {lo} and {hi}")
+            number(key, getattr(self, key), lo, hi)
         if type(self.classes) is not int:
             raise ValueError("classes must be an integer")
         if self.duration / self.interval > 5000:

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from time import monotonic
 from typing import Any
 
+from ..common.designs import design_records
 from .case import LIMITS, Case
 from .designs import designs, starting_case
 from .mesh import build_mesh
@@ -23,15 +24,11 @@ def defaults() -> dict[str, Any]:
     dict
         The keys "case", "omitted", "limits" and "designs".
     """
-    presets = {
-        key: {"name": name, "description": description, "case": case.json()}
-        for key, (name, description, case) in designs().items()
-    }
     return {
         "case": starting_case().json(),
         "omitted": Case().json(),  # values for fields left out of a case file
         "limits": LIMITS,
-        "designs": presets,
+        "designs": design_records(designs()),
     }
 
 

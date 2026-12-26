@@ -10,6 +10,7 @@ from typing import Any, Literal, cast, overload
 
 import numpy as np
 
+from ..common.adjoint import Sensitivities, fixed_point_adjoint
 from ..gas import CL, density, gas_enthalpy
 from .case import Case, Zone
 from .economics import purchases
@@ -192,6 +193,24 @@ def step(bed: Belt, start: FloatArray, air: FloatArray, g: FloatArray, dt: float
     raise ArithmeticError("Cell iteration did not converge. Increase the number of stations.")
 
 
+class BeltSensitivities(Sensitivities):
+    """Belt dryer sensitivities and the diagnostics of the reverse solve.
+
+    Attributes
+    ----------
+    sweeps : int
+        Number of adjoint sweeps through the air network.
+    residual : float
+        Final dimensionless change in the air network weights.
+    heat : dict of str to list of list of float
+        Output change per kW of heat added, by output, station and layer.
+    """
+
+    sweeps: int
+    residual: float
+    heat: dict[str, list[list[float]]]
+
+
 class Adjoint(Belt):
     """Fixed-grid forward solve with cached output gradients and influence maps.
 
@@ -207,7 +226,7 @@ class Adjoint(Belt):
     """
 
     solution: tuple[FloatArray, list[dict[str, Any]], FloatArray]
-    _result: dict[str, Any]
+    _result: BeltSensitivities
 
     def __init__(self, case: Case) -> None:
         super().__init__(case)
@@ -342,12 +361,12 @@ class Adjoint(Belt):
         """
         return self.sensitivities()["heat"][output]
 
-    def sensitivities(self) -> dict[str, Any]:
+    def sensitivities(self) -> BeltSensitivities:
         """Compute the adjoint once and keep the result.
 
         Returns
         -------
-        dict
+        BeltSensitivities
             Result of `differentiate`.
         """
         if not hasattr(self, "_result"):
@@ -674,7 +693,7 @@ def reverse(
     return work, inlet, flux
 
 
-def differentiate(bed: Adjoint) -> dict[str, Any]:
+def differentiate(bed: Adjoint) -> BeltSensitivities:
     """Solve the adjoint of the converged dryer for all outputs.
 
     Parameters
@@ -684,7 +703,7 @@ def differentiate(bed: Adjoint) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    BeltSensitivities
         ``inputs`` and ``gradients`` by name, the number of ``sweeps``, the final
         ``residual`` and the ``heat`` influence maps by output.
 
@@ -725,11 +744,15 @@ def differentiate(bed: Adjoint) -> dict[str, Any]:
         dev[k, j] = h
         jac[k, j] = (values(dev) - values(-dev)) / (2 * h)
     blocks = [linearize(bed, k, run) for k, run in enumerate(runs)]
-    # mu = J_w + Phi_w^T mu, for w = (zone humidities, local air fluxes).
-    # All objectives share the same cell factors.
-    mu = np.zeros((zones, m))
-    flux = [np.zeros((len(w), m)) for w in weights]
-    for sweep in range(100):  # noqa: B007, reported after the loop
+    # The air adjoint couples zone humidity and local flux. Each sweep also
+    # returns the weights needed to differentiate the product and heat maps.
+    type AirWeights = tuple[FloatArray, list[FloatArray]]
+    type BeltWeights = tuple[
+        FloatArray, FloatArray, dict[int, FloatArray], dict[int, FloatArray]
+    ]
+
+    def sweep(current: AirWeights) -> tuple[AirWeights, BeltWeights, float]:
+        mu, flux = current
         terminal_seed = np.vstack([np.eye(m), mu, np.zeros_like(mu)])
         targets = terminal_seed[m + zones :]
         losses = []
@@ -741,9 +764,9 @@ def differentiate(bed: Adjoint) -> dict[str, Any]:
         seeds = jac @ terminal_seed
         carry = np.zeros((layers, size, m))
         new_mu = np.empty_like(mu)
-        work: list[Any] = [None] * zones
-        inlet: list[Any] = [None] * zones
-        new_flux: list[Any] = [None] * zones
+        work: dict[int, FloatArray] = {}
+        inlet: dict[int, FloatArray] = {}
+        new_flux = flux.copy()
         for k in reversed(range(zones)):
             z = c.zones[k]
             for j in range(2):
@@ -764,11 +787,16 @@ def differentiate(bed: Adjoint) -> dict[str, Any]:
         residual = max(
             error(mu, new_mu), *(error(a, b) for a, b in zip(flux, new_flux, strict=True))
         )
-        if residual < 1e-8:
-            break
-        mu, flux = new_mu, new_flux
-    else:
-        raise ArithmeticError("Air network adjoint did not converge")
+        return (new_mu, new_flux), (terminal_seed, carry, work, inlet), float(residual)
+
+    initial = np.zeros((zones, m)), [np.zeros((len(w), m)) for w in weights]
+    (terminal_seed, carry, work, inlet), residual, sweeps = fixed_point_adjoint(
+        initial,
+        sweep,
+        lambda changes: changes[-1] < 1e-8,
+        limit=100,
+        failure="Air network adjoint did not converge",
+    )
 
     # Inject 1 kW into the solids of one layer, uniformly across each
     # reporting interval. The station at x=0 has no upstream interval.
@@ -845,7 +873,7 @@ def differentiate(bed: Adjoint) -> dict[str, Any]:
     return {
         "inputs": inputs_at,
         "gradients": gradients,
-        "sweeps": sweep + 1,
+        "sweeps": sweeps,
         "residual": float(residual),
         "heat": {key: maps[:, :, i].tolist() for i, key in enumerate(outputs)},
     }

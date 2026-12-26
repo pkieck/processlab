@@ -2,20 +2,26 @@
 
 from collections.abc import Callable, Sequence
 from math import pi, radians, tan
-from typing import Any, cast, overload
+from typing import Any, cast
 
 import torch
 
+from ..common.thermodynamics import CA as CA
+from ..common.thermodynamics import CL as CL
+from ..common.thermodynamics import CV as CV
+from ..common.thermodynamics import GAS_CONSTANT as GAS_CONSTANT
+from ..common.thermodynamics import GRAVITY as GRAVITY
+from ..common.thermodynamics import LATENT as LATENT
+from ..common.thermodynamics import PRANDTL as PRANDTL
+from ..common.thermodynamics import PRESSURE as PRESSURE
+from ..common.thermodynamics import SCHMIDT as SCHMIDT
+from ..common.thermodynamics import density as density
+from ..common.thermodynamics import vapour_pressure as vapour_pressure
 from .case import Case
 from .mesh import Mesh
 
 RHO_SOLID, RHO_WATER = 1450, 1000
-CA, CV, CS, CL = 1005, 1860, 1500, 4180
-LATENT = 2.5e6
-PRESSURE = 101325.0
-GAS_CONSTANT = 287.05  # dry air, J/(kg K)
-GRAVITY = 9.81
-PRANDTL, SCHMIDT = 0.7, 0.6
+CS = 1500
 # Bracket floor (°C), root-finding steps and tolerance (K) for the drop temperature.
 COLDEST, ITERATIONS, TOLERANCE = -30.0, 64, 1e-9
 
@@ -77,49 +83,6 @@ def viscosity(temperature: torch.Tensor) -> torch.Tensor:
     kelvin = temperature + 273.15
     t = kelvin / 273.0
     return 1.716e-5 * t * t.sqrt() * (273.0 + 111.0) / (kelvin + 111.0)
-
-
-@overload
-def density(temperature: float, humidity: float) -> float: ...
-@overload
-def density(temperature: torch.Tensor, humidity: float | torch.Tensor) -> torch.Tensor: ...
-@overload
-def density(temperature: float, humidity: torch.Tensor) -> torch.Tensor: ...
-def density(
-    temperature: float | torch.Tensor, humidity: float | torch.Tensor
-) -> float | torch.Tensor:
-    """Humid air density (kg/m³) at 1 atm from temperature (°C) and kg vapour/kg dry air.
-
-    Parameters
-    ----------
-    temperature : float or torch.Tensor
-        Gas temperature, °C.
-    humidity : float or torch.Tensor
-        Vapour per dry air, kg/kg.
-
-    Returns
-    -------
-    float or torch.Tensor
-        Density, kg/m³. A float if both inputs are.
-    """
-    kelvin = temperature + 273.15
-    return PRESSURE * (1 + humidity) / (GAS_CONSTANT * kelvin * (1 + humidity / 0.622))
-
-
-def vapour_pressure(temperature: torch.Tensor) -> torch.Tensor:
-    """Saturation pressure of water (Pa) from the Antoine equation.
-
-    Parameters
-    ----------
-    temperature : torch.Tensor
-        Temperature, °C.
-
-    Returns
-    -------
-    torch.Tensor
-        Saturation pressure, Pa.
-    """
-    return 133.322 * 10 ** (8.07131 - 1730.63 / (233.426 + temperature))
 
 
 def saturation_humidity(temperature: torch.Tensor) -> torch.Tensor:

@@ -1,14 +1,14 @@
 // Two-way coupled spray and gas, ported from model.py, physics.py and tracers.py.
+import {CA,CL,CV,GRAVITY,LATENT,PRANDTL,SCHMIDT,density,relativeHumidity,saturationHumidity,viscosity} from "../common/gas.mjs";
 import {economics} from "./economics.mjs";
 import {atomizer,gasInlets,readCase,sprayInner,stepCount} from "./case.mjs";
-import {buildMesh,gridJson,searchSorted,sum} from "./mesh.mjs";
-import {Flow,GRAVITY,PRESSURE,density,viscosity} from "./flow.mjs";
+import {searchSorted,sum} from "../common/numerics.mjs";
+import {buildMesh,gridJson} from "./mesh.mjs";
+import {Flow} from "./flow.mjs";
 import {divergence,outgoing,transport} from "./transport.mjs";
 
 export const RHO_SOLID = 1450, RHO_WATER = 1000;
-export const CA = 1005, CV = 1860, CS = 1500, CL = 4180;
-export const LATENT = 2.5e6;
-const PRANDTL = 0.7, SCHMIDT = 0.6;
+export const CS = 1500;
 // Bracket floor (°C), root-finding steps and tolerance (K) for the drop temperature.
 export const COLDEST = -30, ITERATIONS = 64, TOLERANCE = 1e-9;
 export const BALANCES = ["air","water","solids","number","energy"];
@@ -24,20 +24,10 @@ const shellMoisture = nozzle=>Math.min(nozzle.critical_moisture,(1-nozzle.solids
 /** Drag over Stokes drag, Cd Re / 24. Schiller–Naumann, then Newton above Re = 1000. */
 export const dragFactor = re=>re>1000 ? 0.424/24*re : 1+re**(2/3)/6;
 
-/** Saturation pressure of water (Pa), Antoine. */
-const vapourPressure = t=>133.322*10**(8.07131-1730.63/(233.426+t));
-
-/** Vapour per dry air over water at 1 atm. Capped just below boiling. */
-export function saturationHumidity(t) {
-  const vapour = Math.min(vapourPressure(t),0.999*PRESSURE);
-  return 0.622*vapour/(PRESSURE-vapour);
-}
-
 /** Bound water (kg/kg dry solids) in equilibrium with the gas, GAB isotherm. */
 export function equilibriumMoisture(t,humidity,nozzle) {
   const {monolayer_moisture:monolayer,gab_c:c,gab_k:k} = nozzle;
-  const vapour = PRESSURE*humidity/(0.622+humidity);
-  const activity = k*Math.min(vapour/vapourPressure(t),1);
+  const activity = k*Math.min(relativeHumidity(t,humidity),1);
   return monolayer*c*activity/((1-activity)*(1-activity+c*activity));
 }
 
@@ -281,7 +271,7 @@ class Ray {
   sample(dryer) {
     const k = this.cell(dryer), [air,vapour,h] = dryer.gas.map(a=>a[k]);
     const gasTemp = h/(CA*air+CV*vapour), humidity = vapour/air;
-    const activity = Math.min(PRESSURE*humidity/(0.622+humidity)/vapourPressure(gasTemp),1);
+    const activity = Math.min(relativeHumidity(gasTemp,humidity),1);
     const equilibrium = Math.min(
       equilibriumMoisture(gasTemp,humidity,this.nozzle),this.nozzle.critical_moisture);
     const old = this.previous, {age,water,solid,radius,azimuth} = this;

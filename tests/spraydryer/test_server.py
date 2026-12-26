@@ -8,6 +8,7 @@ from threading import Thread
 import pytest
 
 from processlab.server import Handler
+from processlab.spraydryer.model import Dryer
 
 
 @pytest.fixture
@@ -98,7 +99,6 @@ def test_live_progress_between_snapshots(request_json, monkeypatch):
 
 def test_failure_reports_step_and_releases_run(request_json, monkeypatch):
     """A failed run names the step and frees the server for the next."""
-    from processlab.spraydryer.model import Dryer
 
     def fail(self, dt):
         """Fail like a broken transport step."""

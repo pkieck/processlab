@@ -87,9 +87,9 @@ without the tabs, is at `/spraydryer/`, `/granulator/` and `/beltdryer/`.
 from processlab.beltdryer.adjoint import Adjoint
 from processlab.beltdryer.case import Case
 
-run = Adjoint(Case())                # default case: three zones
+run = Adjoint(Case())  # default case: three zones
 gradient = run.gradient("moisture")  # product water loading against all 35 inputs
-print(gradient["Zone 1.air_temp"])   # -0.00017 kg/kg dry per °C
+print(gradient["Zone 1.air_temp"])  # -0.00017 kg/kg dry per °C
 ```
 
 The guides show more, and [examples/](examples/) holds case files that the dashboard
@@ -100,6 +100,7 @@ imports with **Import case**.
 ```
 processlab/
   server.py            one server, each app under its own prefix
+  common/              case and design data, humid-air equations, economics and adjoints
   gas.py               humid air for the NumPy models
   spraydryer/          model packages, each with api.py for the server
   granulator/

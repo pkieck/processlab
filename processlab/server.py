@@ -15,6 +15,8 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from typing import Any, Protocol
 
+import torch
+
 # One record of a stream, and the function that writes it to the client.
 Record = dict[str, Any]
 Send = Callable[[Record], None]
@@ -235,8 +237,6 @@ class Server(ThreadingHTTPServer):
 
 def main() -> None:
     """Serve the dashboard on the loopback interface until interrupted."""
-    import torch
-
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--port", default=8765, type=int)
     args = parser.parse_args()

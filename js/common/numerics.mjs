@@ -1,4 +1,4 @@
-// Array helpers and the normal distribution for the granulator and the belt dryer.
+// Array helpers and the normal distribution.
 export const sum = a=>{
   let s = 0;
   for (let i=0;i<a.length;i++) s += a[i];

@@ -10,12 +10,14 @@ respect. `CLAUDE.md` is a link to this file.
 | Where | What |
 | --- | --- |
 | `processlab/<app>/` | Model of one app. `case.py` reads and checks inputs, `api.py` connects the model to the server. |
+| `processlab/common/` | Shared Python solver code, numerical utilities and data contracts. |
 | `processlab/server.py` | The only server. Apps are listed in `APPS`. No app code belongs here. |
-| `processlab/gas.py` | Humid air for the NumPy models. The spray dryer has the same closures as tensors in `spraydryer/physics.py`. |
+| `processlab/gas.py` | NumPy humid-air operations. Equations and constants used by both NumPy and PyTorch live in `processlab/common/thermodynamics.py`. |
 | `processlab/web/common/` | Page code shared by the apps: `base.css`, `ui.js`, `api.js`, `workspace.js`, `sensitivity.js`, `economics.js`, D3. |
 | `processlab/web/<app>/` | Page of one app. `backend.js` is its only access to a solver. |
 | `processlab/web/index.html` | Shell with one tab and one frame per app. |
-| `js/<app>/`, `js/common/` | JavaScript solvers, one module per Python module where possible. |
+| `js/<app>/` | Standalone solver and worker for one app, one module per Python module where possible. |
+| `js/common/` | Shared standalone solver helpers and the standalone implementation of the page API. |
 | `js/build.py` | Builds `standalone/processlab.html`. |
 | `native/sweep.cpp` | Compiled sweeps of the spray dryer, built by `uv sync`. |
 | `tests/<app>/` | Tests per app. `tests/test_shell.py` and `tests/browser_shell.py` cover the shell. |
@@ -49,6 +51,33 @@ No command may run longer than 5 minutes. The whole test suite takes about 6, so
 app or per file (`timeout 280 uv run pytest tests/spraydryer/test_flow.py …`). Validate
 model changes on coarse grids, for example 8 × 16 cells for the spray dryer.
 
+### Where code belongs
+
+- Start in the app that uses the code. Case fields, defaults, limits tied to a model,
+  equations, meshes, boundary conditions, solver orchestration and model-specific output
+  assembly belong in `processlab/<app>/` and their counterparts in `js/<app>/`.
+- Extract code when at least two apps or solver paths use the same model-independent
+  operation, or when it implements an existing shared interface. Check units, input limits,
+  edge cases and numerical behavior before merging. Base the decision on shared behavior
+  and contracts. Prefer an existing module named for the subject.
+- Put shared Python code in `processlab/common/`. For example, put reusable validation in
+  `case.py`, physical relations in `thermodynamics.py` or `bed.py`, energy accounting in
+  `economics.py`, and reusable sensitivity methods in `adjoint.py` or `autograd.py`.
+  The calling model supplies its states, equations and boundary conditions.
+- Keep dependencies directed from app modules to shared modules. An app imports its own
+  modules and shared code. Shared modules work with model-independent inputs and never
+  import app packages. If only one model needs a different operation, implement that
+  operation in its package.
+- Put shared standalone solver logic in `js/common/`. Put shared dashboard rendering,
+  interaction and browser-side client code in `processlab/web/common/`. Keep app-specific
+  dashboard behavior in `processlab/web/<app>/`. The app's `backend.js` connects the two.
+- Keep generic HTTP handling, app registration and static file routing in
+  `processlab/server.py`. The app's `api.py` validates incoming cases, calls its solver
+  and assembles the records it returns.
+- When extracting shared code, preserve the existing public case and result formats.
+  Run the relevant tests through each caller. For shared solver code, run the
+  Python–JavaScript parity checks for each affected app.
+
 ### Python and JavaScript give the same results
 
 Every solver exists in Python and in JavaScript, and `tests/<app>/test_standalone.py`
@@ -63,7 +92,6 @@ module in `MODULES` in dependency order.
 The apps do not call each other. They do share one look and one vocabulary: case keys,
 result keys and element ids mean the same in every app (`#run`, `#status`, `#design`,
 `economics`, `specific_cost`, …). Before naming something, look for it in the other apps.
-Code that two apps need goes to `common/` or `gas.py`. Code of one app stays out of them.
 
 Keys of case files and of the records are an interface between the pages and both
 solvers. Change a key in all of them at once. Nothing has to keep reading old case files or
@@ -107,6 +135,9 @@ old saved workspaces: when a field goes, remove it everywhere, without a fallbac
 - Every function has type annotations. Every public module, class and function has a
   numpydoc docstring with `Parameters` and `Returns` or `Yields`, giving units. `ruff`
   (rules in `pyproject.toml`), `mypy` and `numpydoc lint` enforce this.
+- Use a module-level function for a single operation. Do not wrap it in a class that
+  contains only that method.
+- Keep imports at module scope. Do not import inside functions or methods.
 - `case.py` reads JSON by the type of the dataclass fields. Changing a field annotation
   changes what input is accepted.
 - Tests need a one-line docstring that states what is checked. They need no annotations.

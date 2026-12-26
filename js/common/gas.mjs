@@ -1,5 +1,5 @@
-// Humid air at 1 atm for the granulator and the belt dryer, as in processlab/gas.py.
-// SI units with temperatures in °C. The spray dryer has its own in flow.mjs and dryer.mjs.
+// Humid air at 1 atm, as in processlab/common/thermodynamics.py and processlab/gas.py.
+// SI units with temperatures in °C.
 export const PRESSURE = 101325, GRAVITY = 9.81;
 const GAS_CONSTANT = 287.05;  // dry air, J/(kg K)
 
@@ -35,5 +35,7 @@ export function bedTransfer(reynolds,voidage,number) {
   const turbulent = 0.037*re**0.8*number/(1+2.443*re**-0.1*(number**(2/3)-1));
   return (1+1.5*(1-voidage))*(2+Math.hypot(laminar,turbulent));
 }
+
+export const latentHeat = t=>LATENT+(CV-CL)*t;
 
 export const gasEnthalpy = (t,y)=>(CA+CV*y)*t+LATENT*y;

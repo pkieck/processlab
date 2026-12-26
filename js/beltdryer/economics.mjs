@@ -1,10 +1,8 @@
 // Energy, heat losses and process cost, ported from economics.py.
+import {purchaseEnergy,recoverHeat} from "../common/economics.mjs";
 import {dryFeed} from "./case.mjs";
 import {dot,sum} from "../common/numerics.mjs";
-import {CA,CL,CV,LATENT,density,saturationHumidity} from "../common/gas.mjs";
-
-/** Latent heat (J/kg) at a temperature (°C), consistent with the model's enthalpies. */
-const latent = t=>LATENT+(CV-CL)*t;
+import {CA,CL,CV,density,latentHeat,saturationHumidity} from "../common/gas.mjs";
 
 /** Heat (W) that brought the wet feed from the fresh air temperature to feed_temp. */
 const preheat = c=>dryFeed(c)*(c.heat_capacity+CL*c.moisture)*(c.feed_temp-c.ambient_temp);
@@ -13,11 +11,8 @@ const preheat = c=>dryFeed(c)*(c.heat_capacity+CL*c.moisture)*(c.feed_temp-c.amb
 export function purchases(c,heaters,bedFans,fresh) {
   const p = c.economics;
   const bought = sum(heaters.map(q=>Math.max(q,0)))+Math.max(preheat(c),0);
-  const fuel = bought/p.heater_efficiency;
   const volume = fresh*(1+c.ambient_humidity)/density(c.ambient_temp,c.ambient_humidity);
-  const fan = (bedFans+volume*p.fan_pressure)/p.fan_efficiency;
-  const energy = (fuel*p.energy_price+fan*p.electricity_price)/1000;
-  return {bought,fuel,fan,energy,cost:energy+p.other_cost};
+  return {bought,...purchaseEnergy(p,bought,bedFans+volume*p.fan_pressure)};
 }
 
 /** KPIs in SI units, costs in € per hour and per kg. See economics.py. */
@@ -31,14 +26,14 @@ export function economics(c,{heaters,bedFans,fresh,vents,product}) {
   const sensibleHeat = sum(vents.air.map((a,i)=>a*(CA+CV*vents.humidity[i])*vents.temperature[i]));
   const capacity = CA*air+CV*vapour;
   const added = vapour-fresh*c.ambient_humidity;  // water the dryer put into the air
-  const exhaust = sensibleHeat-capacity*ambient+added*latent(ambient);
+  const exhaust = sensibleHeat-capacity*ambient+added*latentHeat(ambient);
 
   // Condense down to saturation at the condenser outlet, at most the water added.
   const cold = Math.max(p.condenser_temperature,ambient);
   const condensate = Math.min(Math.max(vapour-air*saturationHumidity(cold),0),Math.max(added,0));
-  const sensible = p.recovery_efficiency*Math.max(sensibleHeat-capacity*cold,0);
-  const condensing = p.recovery_efficiency*condensate*latent(cold);
-  const recoverable = sensible+condensing;
+  const {sensible,condensing,recoverable} = recoverHeat(
+    p.recovery_efficiency,Math.max(sensibleHeat-capacity*cold,0),condensate,cold
+  );
 
   const solids = dryFeed(c), mass = solids*(1+product.loading);
   const powderHeat = solids*(c.heat_capacity+CL*product.loading)*(product.temperature-ambient);

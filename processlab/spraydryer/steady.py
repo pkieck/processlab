@@ -26,6 +26,8 @@ from scipy.sparse import coo_matrix, csc_matrix, diags
 from scipy.sparse.linalg import splu
 from torch.autograd import forward_ad
 
+from ..common.adjoint import Sensitivities
+from ..common.autograd import residual_gradient
 from .case import Case, GasInlet
 from .economics import PER_PRODUCT, SENSITIVE, economics
 from .flow import Flow, Geometry, Projection, avg
@@ -1378,24 +1380,18 @@ class Steady:
         x = self.x.detach().clone().requires_grad_()
         out = self.outputs(x, v)
         target = out[output] if isinstance(output, str) else output(out)
-        if not target.requires_grad:  # for example the evaporation without a spray
-            return torch.zeros_like(x), dict.fromkeys(names, 0.0)
-        direct = torch.autograd.grad(target, [x, *leaves], allow_unused=True)
-        rows, columns = self._factorize()
-        # Solve the transposed system for the weight of each balance.
-        adjoint = self._factor.solve(direct[0].flatten().numpy() * columns, trans="T") * rows
-        adjoint = torch.from_numpy(adjoint).view(x.shape)
-        implicit = (
-            torch.autograd.grad(self.residual(self.x, v), leaves, adjoint, allow_unused=True)
-            if leaves
-            else ()
+
+        def solve_transpose(seed: torch.Tensor) -> torch.Tensor:
+            rows, columns = self._factorize()
+            adjoint = self._factor.solve(seed.flatten().numpy() * columns, trans="T") * rows
+            return torch.from_numpy(adjoint).view(x.shape)
+
+        adjoint, gradient = residual_gradient(
+            target, x, leaves, lambda: self.residual(self.x, v), solve_transpose
         )
-        zero = torch.zeros((), dtype=FP)
-        gradient = {
-            name: ((zero if a is None else a) - (zero if b is None else b)).item()
-            for name, a, b in zip(names, direct[1:], implicit, strict=True)
+        return adjoint, {
+            name: slope.item() for name, slope in zip(names, gradient, strict=True)
         }
-        return adjoint, gradient
 
     def gradient(
         self,
@@ -1553,7 +1549,7 @@ class Steady:
             )
         return record
 
-    def sensitivities(self, outputs: Iterable[str]) -> dict[str, Any]:
+    def sensitivities(self, outputs: Iterable[str]) -> Sensitivities:
         """Gradients of several outputs, with the inputs they refer to.
 
         Parameters
@@ -1563,7 +1559,7 @@ class Steady:
 
         Returns
         -------
-        dict
+        Sensitivities
             Input values, gradients by output and the method used.
         """
         return {

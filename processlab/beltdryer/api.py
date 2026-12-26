@@ -8,6 +8,7 @@ from dataclasses import asdict
 from time import monotonic
 from typing import Any
 
+from ..common.designs import design_records
 from .adjoint import Adjoint
 from .case import ECONOMICS_LIMITS, LIMITS, ZONE_LIMITS, Case, Zone
 from .designs import designs
@@ -25,17 +26,13 @@ def defaults() -> dict[str, Any]:
     dict
         JSON-ready case, zone, limits and designs.
     """
-    presets = {
-        key: {"name": name, "description": description, "case": case.json()}
-        for key, (name, description, case) in designs().items()
-    }
     return {
         "case": Case().json(),
         "zone": asdict(Zone()),
         "limits": LIMITS,
         "zone_limits": ZONE_LIMITS,
         "economics_limits": ECONOMICS_LIMITS,
-        "designs": presets,
+        "designs": design_records(designs()),
     }
 
 
