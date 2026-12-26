@@ -3,34 +3,11 @@
 import numpy as np
 from numpy.typing import NDArray
 
+from ..common.bed import bed_transfer as packed_transfer
+
+__all__ = ["FloatArray", "ergun", "packed_transfer"]
+
 type FloatArray = NDArray[np.float64]
-
-
-def packed_transfer(
-    reynolds: float | FloatArray, voidage: float, number: float
-) -> np.float64 | FloatArray:
-    """Nusselt or Sherwood number of a particle in a packed bed, Gnielinski (1980).
-
-    reynolds uses the superficial velocity and the particle diameter. number is Pr or Sc.
-
-    Parameters
-    ----------
-    reynolds : float or numpy.ndarray
-        Reynolds number from the superficial velocity and the particle diameter.
-    voidage : float
-        Void share of the bed.
-    number : float
-        Prandtl number for heat, Schmidt number for mass.
-
-    Returns
-    -------
-    numpy.float64 or numpy.ndarray
-        Nusselt or Sherwood number, shaped like `reynolds`.
-    """
-    re = np.maximum(reynolds / voidage, 1e-12)
-    laminar = 0.664 * np.sqrt(re) * number ** (1 / 3)
-    turbulent = 0.037 * re**0.8 * number / (1 + 2.443 * re**-0.1 * (number ** (2 / 3) - 1))
-    return (1 + 1.5 * (1 - voidage)) * (2 + np.hypot(laminar, turbulent))
 
 
 def ergun(

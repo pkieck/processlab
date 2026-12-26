@@ -13,25 +13,11 @@ from typing import Any
 
 import numpy as np
 
-from ..gas import CA, CL, CV, LATENT, density, saturation_humidity
+from ..common.economics import purchase_energy, recover_heat
+from ..common.thermodynamics import latent_heat as latent
+from ..gas import CA, CL, CV, density, saturation_humidity
 from .case import Case
 from .physics import FloatArray
-
-
-def latent(temperature: float) -> float:
-    """Latent heat (J/kg) at a temperature (°C), consistent with the model's enthalpies.
-
-    Parameters
-    ----------
-    temperature : float
-        Temperature, °C.
-
-    Returns
-    -------
-    float
-        Latent heat of evaporation, J/kg.
-    """
-    return LATENT + (CV - CL) * temperature
 
 
 def preheat(c: Case) -> float:
@@ -85,11 +71,8 @@ def purchases(
     """
     p = c.economics
     bought = np.maximum(heaters, 0).sum() + max(preheat(c), 0)
-    fuel = bought / p.heater_efficiency
     volume = fresh * (1 + c.ambient_humidity) / density(c.ambient_temp, c.ambient_humidity)
-    fan = (bed_fans + volume * p.fan_pressure) / p.fan_efficiency
-    energy = (fuel * p.energy_price + fan * p.electricity_price) / 1000
-    return bought, fuel, fan, energy, energy + p.other_cost
+    return bought, *purchase_energy(p, bought, bed_fans + volume * p.fan_pressure)
 
 
 def economics(
@@ -145,9 +128,9 @@ def economics(
     # condenses down to saturation there, at most the amount the dryer added.
     cold = max(p.condenser_temperature, ambient)
     condensate = min(max(vapour - air * saturation_humidity(cold), 0), max(added, 0))
-    sensible = p.recovery_efficiency * max(sensible_heat - capacity * cold, 0)
-    condensing = p.recovery_efficiency * condensate * latent(cold)
-    recoverable = sensible + condensing
+    sensible, condensing, recoverable = recover_heat(
+        p.recovery_efficiency, max(sensible_heat - capacity * cold, 0), condensate, cold
+    )
 
     loading, temperature = product
     solids = c.dry_feed

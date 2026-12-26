@@ -1,7 +1,7 @@
 """Diagnostic drops use their own water and heat, without affecting chamber budgets."""
 
 from itertools import pairwise
-from math import pi
+from math import atan2, exp, pi
 
 import pytest
 import torch
@@ -210,8 +210,6 @@ def test_cartesian_tracks_follow_drag_and_reverse_with_swirl():
 
 def test_free_flight_with_tangential_velocity_rotates_basis():
     """The azimuth of a drop with tangential speed follows drag."""
-    from math import atan2, exp
-
     c = Case()
     d = Dryer(build_mesh(c), c)
     d.flow.u.zero_()

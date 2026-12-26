@@ -5,8 +5,9 @@ Solids pass from chamber to chamber over or under the weirs. The stream over
 the last weir is the product, or goes to the screens and the mill.
 """
 
-from collections.abc import Iterator
-from dataclasses import replace
+from collections.abc import Callable, Iterator
+from copy import copy
+from dataclasses import dataclass, replace
 from math import ceil, pi, sqrt
 from typing import Any
 
@@ -14,11 +15,23 @@ import numpy as np
 
 from ..gas import GRAVITY, density
 from .case import Case
-from .model import HOUR, Array, Granulator
+from .model import HOUR, Array, BedStep, Granulator
 from .physics import PACKED_VOIDAGE
 
 STEP = 60.0  # longest time the chambers advance between exchanges over the weirs, s
 SHARE = 0.1  # largest share of a chamber that one exchange passes over a weir
+
+
+@dataclass
+class Transfer:
+    """State and transferred masses (kg) for one weir exchange of duration dt (s)."""
+
+    train: "Train"
+    dt: float
+    masses: Array
+
+
+type Event = BedStep | Transfer
 
 
 class Train:
@@ -61,6 +74,21 @@ class Train:
         self.last = dict(self.totals), 0.0, self.product_count.copy()
         self.time = 0.0
 
+    def snapshot(self) -> "Train":
+        """Copy the chambers and the evolving state of their connections.
+
+        Returns
+        -------
+        Train
+            Independent checkpoint for advancing or replaying the train.
+        """
+        train = copy(self)
+        train.cells = [cell.snapshot() for cell in self.cells]
+        train.product_count = self.product_count.copy()
+        train.totals = self.totals.copy()
+        train.passed = self.passed.copy()
+        return train
+
     def transfers(self, dt: float) -> Array:
         """Solids passed over each weir in one exchange step (kg), all weirs solved together.
 
@@ -84,6 +112,38 @@ class Train:
         -------
         ndarray
             Mass passed by each weir (kg). Negative if solids go back through a gap.
+        """
+        residual, solids = self._balance(dt)
+        n = len(self.cells)
+        m = np.zeros(n)
+        value, slope = residual(m)
+        for _ in range(50):
+            size = float(np.abs(value).max())
+            if size <= 1e-12 * solids.sum():
+                break
+            change = np.linalg.solve(slope, -value)
+            for _ in range(30):  # halve the step until the residual falls
+                trial, gradient = residual(m + change)
+                if np.abs(trial).max() < size:
+                    break
+                change /= 2
+            m, value, slope = m + change, trial, gradient
+        return m
+
+    def _balance(self, dt: float) -> tuple[Callable[[Array], tuple[Array, Array]], Array]:
+        """Freeze the weir data for the forward and transposed solves.
+
+        Parameters
+        ----------
+        dt : float
+            Exchange step (s).
+
+        Returns
+        -------
+        callable
+            Residual (kg) and its Jacobian at given transfer masses (kg).
+        ndarray
+            Initial chamber masses (kg).
         """
         c = self.case
         n = len(self.cells)
@@ -125,22 +185,9 @@ class Train:
             )
             return value, slope
 
-        m = np.zeros(n)
-        value, slope = residual(m)
-        for _ in range(50):
-            size = float(np.abs(value).max())
-            if size <= 1e-12 * solids.sum():
-                break
-            change = np.linalg.solve(slope, -value)
-            for _ in range(30):  # halve the step until the residual falls
-                trial, gradient = residual(m + change)
-                if np.abs(trial).max() < size:
-                    break
-                change /= 2
-            m, value, slope = m + change, trial, gradient
-        return m
+        return residual, solids
 
-    def exchange(self, dt: float) -> None:
+    def exchange(self, dt: float, record: Callable[[Transfer], None] | None = None) -> None:
         """Move solids over the weirs for one step.
 
         The step is split so that no weir passes more than SHARE of the
@@ -151,11 +198,16 @@ class Train:
         ----------
         dt : float
             Step length (s).
+        record : callable, optional
+            Receive the accepted operations during replay.
         """
         least = min(cell.solids for cell in self.cells)
         passes = max(ceil(float(np.abs(self.transfers(dt)).max()) / (SHARE * least)), 1)
         for _ in range(passes):
-            self.transfer(self.transfers(dt / passes))
+            masses = self.transfers(dt / passes)
+            if record is not None:
+                record(Transfer(self.snapshot(), dt / passes, masses))
+            self.transfer(masses)
 
     def transfer(self, masses: Array) -> None:
         """Pass the given masses over the weirs, screen the last stream and return its rest.
@@ -199,20 +251,22 @@ class Train:
             self.product_count += product
             self.totals["product"] += float(product @ cell.m)
 
-    def advance(self, until: float) -> None:
+    def advance(self, until: float, record: Callable[[Event], None] | None = None) -> None:
         """Advance the chambers to a time, exchanging solids at least every STEP seconds.
 
         Parameters
         ----------
         until : float
             End time (s).
+        record : callable, optional
+            Receive the accepted operations during replay.
         """
         steps = ceil((until - self.time) / STEP - 1e-9)
         dt = (until - self.time) / max(steps, 1)
         for i in range(steps):
-            for cell in self.cells:
-                cell.advance(self.time + (i + 1) * dt)
-            self.exchange(dt)
+            for k, cell in enumerate(self.cells):
+                cell.advance(self.time + (i + 1) * dt, record, k)
+            self.exchange(dt, record)
         self.time = until
 
     def report(self) -> dict[str, Any]:

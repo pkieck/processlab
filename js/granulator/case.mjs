@@ -1,22 +1,10 @@
 // Match Case.read in case.py. The build supplies the dataclass defaults and limits.
-function check(ok,message) {
-  if (!ok) throw Error(message);
-}
-
-function checkLimits(input,limits,prefix="") {
-  for (const [key,[lo,hi]] of Object.entries(limits)) {
-    const value = input[key];
-    check(Number.isFinite(value) && value>=lo && value<=hi,
-      `${prefix}${key} must be between ${lo} and ${hi}`);
-  }
-}
-
-const object = value=>value!==null && typeof value==="object" && !Array.isArray(value);
+import {check,checkLimits,isObject} from "../common/case.mjs";
 
 function chambers(c,defaults) {
   check(Array.isArray(c.chambers),"Expected a list of chambers");
   const row = c.chambers.map(entry=>{
-    check(object(entry) && Object.keys(entry).every(key=>Object.hasOwn(defaults.chamber,key)),
+    check(isObject(entry) && Object.keys(entry).every(key=>Object.hasOwn(defaults.chamber,key)),
       "Missing or unexpected chamber field");
     return {...defaults.chamber,...entry};
   });
@@ -43,7 +31,7 @@ function chambers(c,defaults) {
 }
 
 export function readCase(input,defaults) {
-  check(object(input),"Expected a case object");
+  check(isObject(input),"Expected a case object");
   for (const key of Object.keys(input).sort())
     check(Object.hasOwn(defaults.case,key),"Unknown case field "+key);
   const c = {...defaults.case,...input};

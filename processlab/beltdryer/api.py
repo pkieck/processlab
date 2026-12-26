@@ -3,11 +3,12 @@
 One POST streams the grid, one frame per station and a summary.
 """
 
-from collections.abc import Callable
 from dataclasses import asdict
 from time import monotonic
 from typing import Any
 
+from ..common.api import Log, Record, Send, Stream
+from ..common.designs import design_records
 from .adjoint import Adjoint
 from .case import ECONOMICS_LIMITS, LIMITS, ZONE_LIMITS, Case, Zone
 from .designs import designs
@@ -17,7 +18,7 @@ TITLE = "Belt dryer"
 ROUTES = ("run", "adjoint")
 
 
-def defaults() -> dict[str, Any]:
+def defaults() -> Record:
     """Collect the starting case, input limits and designs, shared with the standalone build.
 
     Returns
@@ -25,23 +26,17 @@ def defaults() -> dict[str, Any]:
     dict
         JSON-ready case, zone, limits and designs.
     """
-    presets = {
-        key: {"name": name, "description": description, "case": case.json()}
-        for key, (name, description, case) in designs().items()
-    }
     return {
         "case": Case().json(),
         "zone": asdict(Zone()),
         "limits": LIMITS,
         "zone_limits": ZONE_LIMITS,
         "economics_limits": ECONOMICS_LIMITS,
-        "designs": presets,
+        "designs": design_records(designs()),
     }
 
 
-def start(
-    route: str, data: Any
-) -> Callable[[Callable[[dict[str, Any]], object], Callable[..., object]], None]:
+def start(route: str, data: Any) -> Stream:
     """Check a case and return the function that streams its solution.
 
     Parameters
@@ -65,7 +60,7 @@ def start(
     case = Case.read(data)
     run = Adjoint(case) if route == "adjoint" else Belt(case)
 
-    def stream(send: Callable[[dict[str, Any]], object], log: Callable[..., object]) -> None:
+    def stream(send: Send, log: Log) -> None:
         begin = monotonic()
         send({"grid": run.grid(), "case": case.json()})
         try:

@@ -5,8 +5,11 @@ SI units except °C, µm for particle sizes, kg/h feed and m/min belt speed.
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field, fields
-from math import isfinite
 from typing import Any, Self
+
+from ..common.case import case_object
+from ..common.case import number as number
+from ..common.economics import COST_LIMITS, RECOVERY_LIMITS, EnergyPrices
 
 DISTRIBUTIONS = ("lognormal", "rrsb", "table")
 DIRECTIONS = ("up", "down")
@@ -48,37 +51,22 @@ class Zone:
 
 
 @dataclass
-class Economics:
-    """Prices and recovery assumptions. They do not act on the drying. Illustrative defaults.
+class Economics(EnergyPrices):
+    """Prices and recovery assumptions for the belt dryer.
 
     Attributes
     ----------
-    energy_price : float
-        Price of heater fuel or steam, €/kWh.
-    electricity_price : float
-        Price of electricity, €/kWh.
-    heater_efficiency : float
-        Heat into the air per unit of purchased energy.
     fan_pressure : float
         Pressure loss of ducts and filters, on top of bed and belt, Pa.
-    fan_efficiency : float
-        Fan efficiency.
-    other_cost : float
-        Labour, maintenance and capital, €/h.
     condenser_temperature : float
         Temperature of the exhaust leaving the heat recovery, °C.
     recovery_efficiency : float
         Share of the ideal recovery down to that temperature.
     """
 
-    energy_price: float = 0.08  # €/kWh of heater fuel or steam
-    electricity_price: float = 0.2  # €/kWh
-    heater_efficiency: float = 0.9  # heat into the air per unit of purchased energy
-    fan_pressure: float = 1000  # Pa of ducts and filters, on top of bed and belt
-    fan_efficiency: float = 0.65
-    other_cost: float = 0  # €/h of labour, maintenance and capital
-    condenser_temperature: float = 20  # °C, exhaust leaving the heat recovery
-    recovery_efficiency: float = 0.7  # share of the ideal recovery down to that temperature
+    fan_pressure: float = 1000
+    condenser_temperature: float = 20
+    recovery_efficiency: float = 0.7
 
 
 def default_zones() -> list[Zone]:
@@ -289,9 +277,7 @@ class Case:
         TypeError
             If the supply of a zone is not a mapping.
         """
-        if not isinstance(data, dict) or not all(isinstance(k, str) for k in data):
-            raise ValueError("Expected a case object")
-        data = dict(data)  # zones are replaced below, the caller keeps its own
+        data = case_object(data)
         if set(data) - {f.name for f in fields(cls)}:
             raise ValueError("Unknown case field. Air conditions belong on zones.")
         if "zones" in data:
@@ -302,10 +288,7 @@ class Case:
             except TypeError as exc:
                 raise ValueError("Missing or unexpected zone field") from exc
         if "economics" in data:
-            names = {f.name for f in fields(Economics)}
-            if not isinstance(data["economics"], dict) or set(data["economics"]) - names:
-                raise ValueError("Unknown economics input")
-            data["economics"] = Economics(**data["economics"])
+            data["economics"] = Economics.read(data["economics"])
         case = cls(**data)
         case.validate()
         return case
@@ -376,29 +359,6 @@ class Case:
             )
 
 
-def number(name: str, value: Any, lo: float, hi: float) -> None:
-    """Check that a value is a finite int or float within bounds.
-
-    Parameters
-    ----------
-    name : str
-        Name used in the error message.
-    value : object
-        Value to check, of any type.
-    lo : float
-        Smallest allowed value.
-    hi : float
-        Largest allowed value.
-
-    Raises
-    ------
-    ValueError
-        If the value is not a finite number between `lo` and `hi`.
-    """
-    if type(value) not in (int, float) or not isfinite(value) or not lo <= value <= hi:
-        raise ValueError(f"{name} must be between {lo} and {hi}")
-
-
 def check(owner: object, prefix: str, limits: Mapping[str, tuple[float, float]]) -> None:
     """Check the attributes of an object against their limits.
 
@@ -449,12 +409,6 @@ ZONE_LIMITS = {
 }
 
 ECONOMICS_LIMITS = {
-    "energy_price": (0, 10),
-    "electricity_price": (0, 10),
-    "heater_efficiency": (0.1, 1),
-    "fan_pressure": (0, 100000),
-    "fan_efficiency": (0.1, 1),
-    "other_cost": (0, 100000),
-    "condenser_temperature": (0, 100),
-    "recovery_efficiency": (0, 1),
+    **COST_LIMITS,
+    **RECOVERY_LIMITS,
 }

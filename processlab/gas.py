@@ -7,15 +7,20 @@ properties as tensor operations in spraydryer/physics.py.
 import numpy as np
 from numpy.typing import NDArray
 
+from .common.thermodynamics import CA as CA
+from .common.thermodynamics import CL as CL
+from .common.thermodynamics import CV as CV
+from .common.thermodynamics import GAS_CONSTANT as GAS_CONSTANT
+from .common.thermodynamics import GRAVITY as GRAVITY
+from .common.thermodynamics import LATENT as LATENT
+from .common.thermodynamics import PRANDTL as PRANDTL
+from .common.thermodynamics import PRESSURE as PRESSURE
+from .common.thermodynamics import SCHMIDT as SCHMIDT
+from .common.thermodynamics import density as density
+from .common.thermodynamics import vapour_pressure as vapour_pressure
+
 # A number, or an array that is returned with the same shape.
 type Array = NDArray[np.float64]
-
-CA, CV, CL = 1005.0, 1860.0, 4180.0  # dry air, vapour, liquid water, J/(kg K)
-LATENT = 2.5e6
-PRESSURE = 101325.0
-GAS_CONSTANT = 287.05  # dry air, J/(kg K)
-GRAVITY = 9.81
-PRANDTL, SCHMIDT = 0.7, 0.6
 
 
 def viscosity[Value: (float, Array)](temperature: Value) -> Value:
@@ -34,41 +39,6 @@ def viscosity[Value: (float, Array)](temperature: Value) -> Value:
     kelvin = temperature + 273.15
     t = kelvin / 273.0
     return 1.716e-5 * t**1.5 * (273.0 + 111.0) / (kelvin + 111.0)
-
-
-def density[Value: (float, Array)](temperature: Value, humidity: Value | float) -> Value:
-    """Humid air density at 1 atm.
-
-    Parameters
-    ----------
-    temperature : float or ndarray
-        Gas temperature (°C).
-    humidity : float or ndarray
-        Vapour per dry air (kg/kg).
-
-    Returns
-    -------
-    float or ndarray
-        Mass of air and vapour per volume (kg/m³).
-    """
-    kelvin = temperature + 273.15
-    return PRESSURE * (1 + humidity) / (GAS_CONSTANT * kelvin * (1 + humidity / 0.622))
-
-
-def vapour_pressure[Value: (float, Array)](temperature: Value) -> Value:
-    """Saturation pressure of water by the Antoine equation.
-
-    Parameters
-    ----------
-    temperature : float or ndarray
-        Temperature of the water surface (°C).
-
-    Returns
-    -------
-    float or ndarray
-        Saturation pressure (Pa).
-    """
-    return 133.322 * 10 ** (8.07131 - 1730.63 / (233.426 + temperature))
 
 
 def saturation_humidity[Value: (float, Array)](temperature: Value) -> Value:

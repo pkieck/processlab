@@ -2,31 +2,11 @@
 import {Granulator,HOUR,Production} from "./model.mjs";
 import {density,GRAVITY} from "../common/gas.mjs";
 import {PACKED_VOIDAGE} from "./physics.mjs";
+import {solve} from "../common/transient.mjs";
 import {dot,sum} from "../common/numerics.mjs";
 
 const STEP = 60;  // longest interval between exchanges, seconds
 const SHARE = 0.1;  // largest share of a chamber that one exchange passes over a weir
-
-/** Solve a x = b by elimination with row pivoting. a and b are overwritten. */
-function eliminate(a,b) {
-  const n = b.length;
-  for (let i=0;i<n;i++) {
-    let pivot = i;
-    for (let r=i+1;r<n;r++) if (Math.abs(a[r][i])>Math.abs(a[pivot][i])) pivot = r;
-    [a[i],a[pivot]] = [a[pivot],a[i]];
-    [b[i],b[pivot]] = [b[pivot],b[i]];
-    for (let r=i+1;r<n;r++) {
-      const f = a[r][i]/a[i][i];
-      for (let j=i;j<n;j++) a[r][j] -= f*a[i][j];
-      b[r] -= f*b[i];
-    }
-  }
-  for (let i=n-1;i>=0;i--) {
-    for (let j=i+1;j<n;j++) b[i] -= a[i][j]*b[j];
-    b[i] /= a[i][i];
-  }
-  return b;
-}
 
 export class Train extends Production {
   constructor(c) {
@@ -55,7 +35,7 @@ export class Train extends Production {
    * Each weir passes its flow at the end of the step: Newton on the masses, with the
    * law of a gap inverted to the pressure difference.
    */
-  transfers(dt) {
+  balance(dt) {
     const c = this.case, n = this.cells.length;
     const solids = this.cells.map(cell=>cell.solids), area = this.cells.map(cell=>cell.section);
     const total = sum(solids);
@@ -97,12 +77,18 @@ export class Train extends Production {
       }
       return {value,slope};
     };
+    return {residual,total};
+  }
+
+  transfers(dt) {
+    const {residual,total} = this.balance(dt), n = this.cells.length;
     const size = v=>v.reduce((a,b)=>Math.max(a,Math.abs(b)),0);
     let m = new Float64Array(n), {value,slope} = residual(m);
     for (let iteration=0;iteration<50;iteration++) {
       const now = size(value);
       if (now<=1e-12*total) break;
-      const change = eliminate(slope,value.map(v=>-v));
+      const change = value.map(v=>-v);
+      solve(slope,change);
       let trial, next;
       for (let halving=0;halving<30;halving++) {  // halve the step until the residual falls
         next = m.map((v,i)=>v+change[i]);
@@ -117,11 +103,22 @@ export class Train extends Production {
   }
 
   /** Split the step so that no weir passes more than SHARE of the smallest chamber at once. */
-  exchange(dt) {
+  exchange(dt,record) {
     const least = Math.min(...this.cells.map(cell=>cell.solids));
     const most = this.transfers(dt).reduce((a,b)=>Math.max(a,Math.abs(b)),0);
     const passes = Math.max(Math.ceil(most/(SHARE*least)),1);
-    for (let i=0;i<passes;i++) this.transfer(this.transfers(dt/passes));
+    for (let i=0;i<passes;i++) {
+      const masses = this.transfers(dt/passes);
+      if (record) record({train:this.snapshot(),dt:dt/passes,masses});
+      this.transfer(masses);
+    }
+  }
+
+  snapshot() {
+    const train = super.snapshot();
+    train.cells = this.cells.map(cell=>cell.snapshot());
+    train.passed = this.passed.slice();
+    return train;
   }
 
   transfer(masses) {
@@ -155,12 +152,12 @@ export class Train extends Production {
     }
   }
 
-  advance(until) {
+  advance(until,record) {
     const steps = Math.ceil((until-this.time)/STEP-1e-9);
     const dt = (until-this.time)/Math.max(steps,1);
     for (let i=1;i<=steps;i++) {
-      for (const cell of this.cells) cell.advance(this.time+i*dt);
-      this.exchange(dt);
+      for (const [k,cell] of this.cells.entries()) cell.advance(this.time+i*dt,record,k);
+      this.exchange(dt,record);
     }
     this.time = until;
   }

@@ -2,7 +2,20 @@
 import {readCase} from "./case.mjs";
 import {build} from "./train.mjs";
 
-self.onmessage = ({data:{input,defaults}})=>{
+import {sensitivities} from "./adjoint.mjs";
+
+self.onmessage = ({data:{task,input,defaults}})=>{
+  if (task==="adjoint") {
+    try {
+      if (!input || !Object.hasOwn(input,"case")) throw Error("Expected a sensitivity request with a case");
+      const c = readCase(input.case,defaults);
+      for (const record of sensitivities(c,input.output,input.window)) self.postMessage(record);
+    } catch (e) {
+      self.postMessage({error:e.message});
+    }
+    self.postMessage(null);
+    return;
+  }
   let run;
   try {
     const c = readCase(input,defaults);

@@ -4,6 +4,7 @@ The gas is an ideal gas at ambient pressure. Faces carry mass fluxes, so the
 pressure equation keeps constant coefficients while the density varies.
 """
 
+from dataclasses import dataclass
 from math import pi
 from typing import cast
 
@@ -14,7 +15,7 @@ from .linear import BandSolver
 from .mesh import Mesh
 from .physics import GRAVITY, density, tangent, viscosity
 from .transport import Stencil, divergence, operator, solve
-from .turbulence import KEpsilon
+from .turbulence import KEpsilon, TurbulenceFields
 
 
 def avg(a: torch.Tensor) -> torch.Tensor:
@@ -109,6 +110,42 @@ class Geometry:
         r[:, 1:-1] = self.side[:, 1:-1] * normal
         return z, r
 
+    def gradient_flux(self, p: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Integrated pressure gradients on caps and sloping sides.
+
+        At constant fractional radius the axial pressure difference contains
+        a radial displacement. Subtract it, then use the transpose correction
+        on side faces so the pressure operator stays symmetric.
+
+        Parameters
+        ----------
+        p : torch.Tensor
+            Cell pressure or potential.
+
+        Returns
+        -------
+        z : torch.Tensor
+            Gradient fluxes of the axial faces.
+        r : torch.Tensor
+            Gradient fluxes of the radial faces.
+        """
+        g = self
+        z = torch.zeros_like(g.m.caps)
+        r = torch.zeros_like(g.side)
+        gr = p.diff(dim=1) / g.dr
+        center = torch.zeros_like(p)
+        center[:, :-1] += 0.5 * gr
+        center[:, 1:] += 0.5 * gr
+        z[1:-1] = p.diff(dim=0) - g.skew * avg(center)
+        z[-1] = -p[-1]
+        z *= g.m.caps / g.zdist
+        shift = g.skew * z[1:-1] * 0.5
+        adjoint = torch.zeros_like(p)
+        adjoint[1:] += shift
+        adjoint[:-1] += shift
+        r[:, 1:-1] = g.side[:, 1:-1] * gr - 0.5 * (adjoint[:, 1:] + adjoint[:, :-1]) / g.dr
+        return z, r
+
 
 class Projection:
     """Pressure Poisson solve with a fixed inlet mass flux and zero gauge outlet.
@@ -130,7 +167,7 @@ class Projection:
         for a in range(3):
             for b in range(5):
                 p = ((i % 3 == a) & (j % 5 == b)).to(g.r)
-                z, r = self.gradient_flux(p)
+                z, r = g.gradient_flux(p)
                 row = (a - i + 1) % 3 - 1
                 column = j + (b - j + 2) % 5 - 2
                 offset = row * nr + column - j
@@ -138,42 +175,6 @@ class Projection:
                 y, x = lower.nonzero(as_tuple=True)
                 band[y, x, width + offset[y, x]] = -divergence(z, r)[y, x]
         self.poisson = BandSolver(band.view(nz * nr, width + 1))
-
-    def gradient_flux(self, p: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """Integrated pressure gradients on caps and sloping sides.
-
-        At constant fractional radius the axial pressure difference contains
-        a radial displacement. Subtract it, then use the transpose correction
-        on side faces so the pressure operator stays symmetric.
-
-        Parameters
-        ----------
-        p : torch.Tensor
-            Cell pressure or potential.
-
-        Returns
-        -------
-        z : torch.Tensor
-            Gradient fluxes of the axial faces.
-        r : torch.Tensor
-            Gradient fluxes of the radial faces.
-        """
-        g = self.g
-        z = torch.zeros_like(g.m.caps)
-        r = torch.zeros_like(g.side)
-        gr = p.diff(dim=1) / g.dr
-        center = torch.zeros_like(p)
-        center[:, :-1] += 0.5 * gr
-        center[:, 1:] += 0.5 * gr
-        z[1:-1] = p.diff(dim=0) - g.skew * avg(center)
-        z[-1] = -p[-1]
-        z *= g.m.caps / g.zdist
-        shift = g.skew * z[1:-1] * 0.5
-        adjoint = torch.zeros_like(p)
-        adjoint[1:] += shift
-        adjoint[:-1] += shift
-        r[:, 1:-1] = g.side[:, 1:-1] * gr - 0.5 * (adjoint[:, 1:] + adjoint[:, :-1]) / g.dr
-        return z, r
 
     def project(
         self,
@@ -224,7 +225,7 @@ class Projection:
         # Potential is dt * p. The same correction is shared by
         # adjacent cells, including when a face switches flow direction.
         phi = self.poisson.solve(rhs)
-        gz, gr = self.gradient_flux(phi)
+        gz, gr = self.g.gradient_flux(phi)
         z -= gz
         r -= gr
         axial = gz / g.m.caps
@@ -238,64 +239,27 @@ class Projection:
         return z, r, phi / dt, correction
 
 
-class Flow:
-    """Cell velocities and angular momentum, with conservative face mass fluxes.
+@dataclass(eq=False)
+class Momentum:
+    """Gas fields for the momentum balance on one mesh."""
 
-    Parameters
-    ----------
-    m : Mesh
-        The mesh.
-    c : Case
-        Case with inlets and the turbulence choice.
-    """
+    g: Geometry
+    u: torch.Tensor
+    rho: torch.Tensor
+    mass: torch.Tensor
+    mu: torch.Tensor
+    inlet: torch.Tensor
+    inlet_rho: torch.Tensor
+    inlet_mu: torch.Tensor
+    bc: torch.Tensor
+    reference: torch.Tensor
+    z: torch.Tensor
+    radial: torch.Tensor
+    turb: TurbulenceFields | None
 
-    def __init__(self, m: Mesh, c: Case) -> None:
-        self.g = g = Geometry(m)
-        self.r = g.r
-        self.projection = Projection(g)
-        # Prescribe only inlet values. Integrate the inlet parabola over each ring.
-        weights = m.x.square().diff() * ((1 - m.x[:-1] ** 2) + (1 - m.x[1:] ** 2))
-        self.rate = torch.empty_like(weights)
-        temperature = torch.empty_like(weights)
-        humidity = torch.empty_like(weights)
-        swirl = torch.empty_like(weights)
-        for inlet in c.inlets:
-            band = m.inlet_rings[inlet.name]
-            temperature[band] = inlet.air_temp
-            humidity[band] = inlet.humidity
-            self.rate[band] = inlet.air * weights[band] / weights[band].sum()
-            rim: float | torch.Tensor = inlet.swirl
-            if inlet.swirl_angle is not None:
-                rho = density(inlet.air_temp, inlet.humidity)
-                bulk = inlet.air * (1 + inlet.humidity) / (rho * m.patches[inlet.name].sum())
-                rim = bulk * tangent(inlet.swirl_angle)
-            swirl[band] = rim * m.centers[band] / inlet.outer
-        # rate is dry air, inlet is all gas (kg/s per ring).
-        self.inlet = self.rate * (1 + humidity)
-        self.inlet_rho = density(temperature, humidity)
-        # Buoyancy is measured against the mixed inlet gas.
-        self.reference = self.inlet.sum() / (self.inlet / self.inlet_rho).sum()
-        self.rho = self.inlet_rho.expand_as(self.r).clone()
-        self.mass = self.rho * m.volume
-        self.excess = torch.zeros_like(self.mass)
-        speed = self.inlet / (self.inlet_rho * m.caps[0])
-        self.bc = torch.stack(
-            (speed, torch.zeros_like(speed), m.radius[0] * m.centers * swirl), -1
-        )
-
-        # Impulsive start: only the inlet flux is known. Project from rest,
-        # discarding the startup impulse rather than reporting it as static pressure.
-        self.u = self.r.new_zeros((*self.r.shape, 3))
-        self.z, self.radial, _, correction = self.projection.project(
-            self.uz, self.ur, self.inlet, 1.0
-        )
-        self.reconstruct()
-        self.grad = torch.zeros_like(correction)
-        self.pressure = torch.zeros_like(m.volume)
-        self.drop = 0.0
-        self.inlet_mu = viscosity(temperature)
-        self.mu = viscosity(temperature.expand_as(self.r))
-        self.turb = KEpsilon(self, c, swirl) if c.turbulence == "k-epsilon" else None
+    def __post_init__(self) -> None:
+        """Compute the face viscosities for these fields."""
+        self.r = self.g.r
         self._update_diffusion()
 
     def _update_diffusion(self) -> None:
@@ -352,20 +316,6 @@ class Flow:
         """
         return self.u[..., 2] / self.r
 
-    def set_gas(self, mass: torch.Tensor, excess: torch.Tensor) -> None:
-        """Take the cell gas masses (kg) and the mass each must shed (kg/s).
-
-        Parameters
-        ----------
-        mass : torch.Tensor
-            Gas mass of each cell, kg.
-        excess : torch.Tensor
-            Mass rate each cell must shed, kg/s.
-        """
-        self.mass, self.excess = mass, excess
-        self.rho = mass / self.g.m.volume
-        self.reconstruct()
-
     def volume_flux(self) -> tuple[torch.Tensor, torch.Tensor]:
         """Face volume flows (m³/s) of the gas.
 
@@ -381,32 +331,6 @@ class Flow:
         r = torch.lerp(rho[:, :-1], rho[:, 1:], g.wr)
         r = torch.cat((rho[:, :1], r, rho[:, -1:]), 1)
         return self.z / z, self.radial / r
-
-    def capacity(self, dt: float | torch.Tensor) -> torch.Tensor:
-        """Cell masses after a step of the current fluxes, for advective transport.
-
-        Parameters
-        ----------
-        dt : float or torch.Tensor
-            Time step, s.
-
-        Returns
-        -------
-        torch.Tensor
-            Gas mass of each cell, kg.
-        """
-        return self.mass - dt * divergence(self.z, self.radial)
-
-    def reconstruct(self) -> None:
-        """Cell velocities from the face mass fluxes and the cell densities."""
-        g = self.g
-        mz = avg(self.z / g.m.caps)
-        mr = torch.zeros_like(g.side)
-        mr[:, 1:-1] = self.radial[:, 1:-1] / g.side[:, 1:-1] + g.slope[:, 1:-1] * torch.lerp(
-            mz[:, :-1], mz[:, 1:], g.wr
-        )
-        self.u[..., 0] = mz / self.rho
-        self.u[..., 1] = 0.5 * (mr[:, 1:] + mr[:, :-1]) / self.rho
 
     def _sources(self) -> torch.Tensor:
         """Explicit momentum sources of one substep.
@@ -457,6 +381,109 @@ class Flow:
         source[:, 1:] -= rcorr
         source[0] += (self.inlet + self.dz[0])[:, None] * self.bc
         return source
+
+
+class Flow(Momentum):
+    """Cell velocities and angular momentum, with conservative face mass fluxes.
+
+    Parameters
+    ----------
+    m : Mesh
+        The mesh.
+    c : Case
+        Case with inlets and the turbulence choice.
+    """
+
+    turb: KEpsilon | None
+
+    def __init__(self, m: Mesh, c: Case) -> None:
+        self.g = g = Geometry(m)
+        self.r = g.r
+        self.projection = Projection(g)
+        # Prescribe only inlet values. Integrate the inlet parabola over each ring.
+        weights = m.x.square().diff() * ((1 - m.x[:-1] ** 2) + (1 - m.x[1:] ** 2))
+        self.rate = torch.empty_like(weights)
+        temperature = torch.empty_like(weights)
+        humidity = torch.empty_like(weights)
+        swirl = torch.empty_like(weights)
+        for inlet in c.inlets:
+            band = m.inlet_rings[inlet.name]
+            temperature[band] = inlet.air_temp
+            humidity[band] = inlet.humidity
+            self.rate[band] = inlet.air * weights[band] / weights[band].sum()
+            rim: float | torch.Tensor = inlet.swirl
+            if inlet.swirl_angle is not None:
+                rho = density(inlet.air_temp, inlet.humidity)
+                bulk = inlet.air * (1 + inlet.humidity) / (rho * m.patches[inlet.name].sum())
+                rim = bulk * tangent(inlet.swirl_angle)
+            swirl[band] = rim * m.centers[band] / inlet.outer
+        # rate is dry air, inlet is all gas (kg/s per ring).
+        self.inlet = self.rate * (1 + humidity)
+        self.inlet_rho = density(temperature, humidity)
+        # Buoyancy is measured against the mixed inlet gas.
+        self.reference = self.inlet.sum() / (self.inlet / self.inlet_rho).sum()
+        self.rho = self.inlet_rho.expand_as(self.r).clone()
+        self.mass = self.rho * m.volume
+        self.excess = torch.zeros_like(self.mass)
+        speed = self.inlet / (self.inlet_rho * m.caps[0])
+        self.bc = torch.stack(
+            (speed, torch.zeros_like(speed), m.radius[0] * m.centers * swirl), -1
+        )
+
+        # Impulsive start: only the inlet flux is known. Project from rest,
+        # discarding the startup impulse rather than reporting it as static pressure.
+        self.u = self.r.new_zeros((*self.r.shape, 3))
+        self.z, self.radial, _, correction = self.projection.project(
+            self.uz, self.ur, self.inlet, 1.0
+        )
+        self.reconstruct()
+        self.grad = torch.zeros_like(correction)
+        self.pressure = torch.zeros_like(m.volume)
+        self.drop = 0.0
+        self.inlet_mu = viscosity(temperature)
+        self.mu = viscosity(temperature.expand_as(self.r))
+        self.turb = KEpsilon(self, c, swirl) if c.turbulence == "k-epsilon" else None
+        self._update_diffusion()
+
+    def set_gas(self, mass: torch.Tensor, excess: torch.Tensor) -> None:
+        """Take the cell gas masses (kg) and the mass each must shed (kg/s).
+
+        Parameters
+        ----------
+        mass : torch.Tensor
+            Gas mass of each cell, kg.
+        excess : torch.Tensor
+            Mass rate each cell must shed, kg/s.
+        """
+        self.mass, self.excess = mass, excess
+        self.rho = mass / self.g.m.volume
+        self.reconstruct()
+
+    def capacity(self, dt: float | torch.Tensor) -> torch.Tensor:
+        """Cell masses after a step of the current fluxes, for advective transport.
+
+        Parameters
+        ----------
+        dt : float or torch.Tensor
+            Time step, s.
+
+        Returns
+        -------
+        torch.Tensor
+            Gas mass of each cell, kg.
+        """
+        return self.mass - dt * divergence(self.z, self.radial)
+
+    def reconstruct(self) -> None:
+        """Cell velocities from the face mass fluxes and the cell densities."""
+        g = self.g
+        mz = avg(self.z / g.m.caps)
+        mr = torch.zeros_like(g.side)
+        mr[:, 1:-1] = self.radial[:, 1:-1] / g.side[:, 1:-1] + g.slope[:, 1:-1] * torch.lerp(
+            mz[:, :-1], mz[:, 1:], g.wr
+        )
+        self.u[..., 0] = mz / self.rho
+        self.u[..., 1] = 0.5 * (mr[:, 1:] + mr[:, :-1]) / self.rho
 
     def step(self, dt: float | torch.Tensor, reaction: torch.Tensor | None = None) -> None:
         """Advance turbulence and momentum by one time step, in substeps if needed.

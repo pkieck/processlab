@@ -25,6 +25,7 @@ jobs:
         with:
           node-version: 24
       # Installs the locked versions and compiles native/sweep.cpp.
+      - run: npm ci
       - run: uv sync --locked
       - run: uv run pre-commit run --all-files --show-diff-on-failure
 
@@ -51,6 +52,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci
       - run: uv sync --locked
       - run: uv run pytest -q -rfE ${{ matrix.paths }} | tee pytest.log
         shell: bash

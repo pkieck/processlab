@@ -1,32 +1,8 @@
 // Implicit time step of the granulator. Array helpers are in ../common/numerics.mjs.
-/** Solve a small dense system in place by Gaussian elimination with partial pivoting. */
-function solve(a,b) {
-  const n = b.length;
-  for (let k=0;k<n;k++) {
-    let p = k;
-    for (let i=k+1;i<n;i++) if (Math.abs(a[i][k])>Math.abs(a[p][k])) p = i;
-    if (p!==k) {
-      [a[k],a[p]] = [a[p],a[k]];
-      [b[k],b[p]] = [b[p],b[k]];
-    }
-    const row = a[k];
-    if (!row[k]) throw Error("The linear system is singular");
-    for (let i=k+1;i<n;i++) {
-      const target = a[i], factor = target[k]/row[k];
-      if (!factor) continue;
-      for (let j=k+1;j<n;j++) target[j] -= factor*row[j];
-      b[i] -= factor*b[k];
-    }
-  }
-  for (let i=n-1;i>=0;i--) {
-    for (let j=i+1;j<n;j++) b[i] -= a[i][j]*b[j];
-    b[i] /= a[i][i];
-  }
-}
-
+import {solve} from "../common/transient.mjs";
 /** Backward Euler with a finite-difference Newton solve, as in model.py.
  * The last three states integrate fluxes and never affect the rates. */
-export function implicit(rates,time,start,dt,scale,depth=0) {
+export function implicit(rates,time,start,dt,scale,depth=0,trace) {
   const n = start.length, y = start.slice();
   const a = Array.from({length:n},()=>new Float64Array(n));
   const base = new Float64Array(n), shifted = new Float64Array(n), change = new Float64Array(n);
@@ -50,9 +26,12 @@ export function implicit(rates,time,start,dt,scale,depth=0) {
       y[i] += change[i];
       if (!(Math.abs(change[i])<=1e-10*Math.max(Math.abs(y[i]),scale[i]))) done = false;
     }
-    if (done) return y;
+    if (done) {
+      trace?.push({time,dt,y});
+      return y;
+    }
   }
   if (depth>20) throw Error("The bed heat and water balance did not converge");
-  const half = implicit(rates,time-dt/2,start,dt/2,scale,depth+1);
-  return implicit(rates,time,half,dt/2,scale,depth+1);
+  const half = implicit(rates,time-dt/2,start,dt/2,scale,depth+1,trace);
+  return implicit(rates,time,half,dt/2,scale,depth+1,trace);
 }

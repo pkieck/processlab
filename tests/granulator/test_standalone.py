@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from build import page
+from processlab.granulator.adjoint import sensitivities
 from processlab.granulator.api import defaults
 from processlab.granulator.case import Case
 from processlab.granulator.train import build
@@ -35,7 +36,7 @@ def test_bundle():
     assert data == json.loads(json.dumps(defaults()))
 
 
-def worker(*inputs: Any):
+def worker(*inputs: Any, task="run"):
     """Run the actual bundled worker with Node standing in for the browser."""
     if not shutil.which("node"):
         pytest.skip("Node.js not installed")
@@ -46,10 +47,10 @@ def worker(*inputs: Any):
     script += embedded("solver")
     script += """
         for (const input of JSON.parse(process.argv[3]))
-            self.onmessage({data:{input,defaults}});
+            self.onmessage({data:{input,defaults,task:process.argv[4]}});
     """
     done = subprocess.run(
-        ["node", "-", embedded("defaults"), json.dumps(inputs)],
+        ["node", "-", embedded("defaults"), json.dumps(inputs), task],
         input=script,
         capture_output=True,
         text=True,
@@ -155,3 +156,30 @@ def test_validation():
         assert records == [{"error": message}]
     partial = row | {"chambers": [{"name": "A"}], "duration": 0.01}
     assert worker(partial)[0][0]["case"] == Case.read(partial).json()
+
+
+@pytest.mark.parametrize("name", DESIGNS)
+def test_adjoint_worker(name):
+    """Compare every input derivative and the window value on each design."""
+    case = CASES[name] | {"duration": 0.16, "interval": 0.05, "classes": 80, "compartments": 3}
+    output = "bed_temp" if name in ("bottom", "wet", "chambers") else "d50"
+    if name == "cycle":
+        output = "recycle_rate"
+    if name == "classifier":
+        output = "d50_std"
+    if name in ("oscillating", "gaps"):
+        output = "product_d50"
+    records = worker({"case": case, "output": output}, task="adjoint")[0]
+    expected = list(sensitivities(Case.read(case), output))
+    assert records[:-1] == expected[:-1]
+    assert records[-1]["value"] == pytest.approx(expected[-1]["value"])
+    result = records[-1]["sensitivities"]
+    reference = expected[-1]["sensitivities"]
+    assert result["inputs"] == reference["inputs"]
+    for key, x in reference["inputs"].items():
+        scale = max(abs(x), 0.01)
+        assert result["gradients"][output][key] == pytest.approx(
+            reference["gradients"][output][key],
+            rel=1e-4,
+            abs=1e-6 * expected[-1]["value"] / scale,
+        ), key

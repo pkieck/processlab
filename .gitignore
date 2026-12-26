@@ -8,3 +8,5 @@ dist/
 # Pages per app from js/build.py --pages. Only the tabbed page is kept.
 standalone/*.html
 !standalone/processlab.html
+
+node_modules/

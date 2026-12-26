@@ -1,24 +1,8 @@
 // Body-fitted annular finite volumes, ported from src/spraydryer/mesh.py.
 // Cell arrays have nz*nr entries with radius varying fastest. Axial faces have
 // (nz+1)*nr entries and radial faces nz*(nr+1).
+import {searchSorted,sum} from "../common/numerics.mjs";
 import {atomizer,radialEdges,radiusAt,sprayInner,wallPatches} from "./case.mjs";
-
-export const sum = a=>{
-  let s = 0;
-  for (let i=0;i<a.length;i++) s += a[i];
-  return s;
-};
-
-/** First index whose sorted value is >= v, or > v with right=true. */
-export function searchSorted(a,v,right=false) {
-  let lo = 0, hi = a.length;
-  while (lo<hi) {
-    const mid = (lo+hi)>>1;
-    if (right ? a[mid]<=v : a[mid]<v) lo = mid+1;
-    else hi = mid;
-  }
-  return lo;
-}
 
 /** n+1 points, measured from the nearer end to keep both ends exact. */
 function linspace(a,b,n) {

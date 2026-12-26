@@ -212,7 +212,7 @@ class Belt:
         volume = self.share[:, None] * self.volume(x)
         sauter = volume.sum(0) / (volume / (self.d * self.volume(x) ** (1 / 3))).sum(0)
         height = self.height / c.layers * volume.sum(0)
-        solid, rho = 1 - c.voidage, density(gas_temp, humidity)  # type: ignore[type-var]  # float or array
+        solid, rho = 1 - c.voidage, density(gas_temp, humidity)
         linear = 150 * viscosity(gas_temp) * solid**2 / (c.voidage**3 * sauter**2)  # type: ignore[type-var]  # float or array
         quadratic = 1.75 * solid / (c.voidage**3 * sauter) * (1 + humidity)
         return linear * (1 + humidity) / rho * height, quadratic * (1 + humidity) / rho * height

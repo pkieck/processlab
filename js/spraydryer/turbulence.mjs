@@ -1,6 +1,6 @@
 // Axisymmetric k-epsilon closure, ported from turbulence.py.
 import {gasInlets} from "./case.mjs";
-import {sum} from "./mesh.mjs";
+import {sum} from "../common/numerics.mjs";
 import {operator} from "./transport.mjs";
 
 export const C_MU = 0.09, C1 = 1.44, C2 = 1.92, KAPPA = 0.41, FLOOR = 1e-12;

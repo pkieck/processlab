@@ -2,8 +2,12 @@
 
 from dataclasses import asdict, dataclass, field, fields
 from itertools import pairwise
-from math import ceil, isfinite
+from math import ceil
 from typing import Any, Self, cast
+
+from ..common.case import case_object
+from ..common.case import number as check
+from ..common.economics import COST_LIMITS, RECOVERY_LIMITS, EnergyPrices
 
 
 @dataclass
@@ -178,23 +182,13 @@ class Outlet:
 
 
 @dataclass
-class Economics:
-    """Prices and recovery assumptions. They do not act on the flow. Illustrative defaults.
+class Economics(EnergyPrices):
+    """Prices and recovery assumptions for the spray dryer.
 
     Attributes
     ----------
-    energy_price : float
-        Price of heater fuel or steam, €/kWh.
-    electricity_price : float
-        Price of electricity, €/kWh.
-    heater_efficiency : float
-        Heat into the air per unit of purchased energy.
     fan_pressure : float
         Fan pressure rise of the whole plant including filters and ducts, Pa.
-    fan_efficiency : float
-        Fan efficiency.
-    other_cost : float
-        Labour, maintenance and capital, €/h.
     ambient_temperature : float
         Reference state and temperature of the air and feed supply, °C.
     condenser_temperature : float
@@ -203,15 +197,10 @@ class Economics:
         Share of the ideal recovery down to that temperature.
     """
 
-    energy_price: float = 0.08  # €/kWh of heater fuel or steam
-    electricity_price: float = 0.2  # €/kWh
-    heater_efficiency: float = 0.9  # heat into the air per unit of purchased energy
-    fan_pressure: float = 3000  # Pa, whole plant including filters and ducts
-    fan_efficiency: float = 0.65
-    other_cost: float = 0  # €/h of labour, maintenance and capital
-    ambient_temperature: float = 20  # °C, reference state and air and feed supply
-    condenser_temperature: float = 20  # °C, exhaust leaving the heat recovery
-    recovery_efficiency: float = 0.7  # share of the ideal recovery down to that temperature
+    fan_pressure: float = 3000
+    ambient_temperature: float = 20
+    condenser_temperature: float = 20
+    recovery_efficiency: float = 0.7
 
 
 Patch = GasInlet | Atomizer | Wall | Axis | Outlet
@@ -265,29 +254,6 @@ def read_patch(data: Any) -> Patch:
                 raise ValueError(f"Missing or unexpected field for {kind} patch") from exc
         case _:
             raise ValueError("Each patch needs a name and a valid kind")
-
-
-def check(name: str, value: Any, lo: float, hi: float) -> None:
-    """Require a finite number within limits.
-
-    Parameters
-    ----------
-    name : str
-        Name used in the error message.
-    value : Any
-        Value to check. Only int and float pass.
-    lo : float
-        Lower limit, inclusive.
-    hi : float
-        Upper limit, inclusive.
-
-    Raises
-    ------
-    ValueError
-        If the value is not a finite number between lo and hi.
-    """
-    if type(value) not in (int, float) or not lo <= value <= hi or not isfinite(value):
-        raise ValueError(f"{name} must be between {lo} and {hi}")
 
 
 @dataclass
@@ -468,18 +434,13 @@ class Case:
         ValueError
             If the input is not a valid case.
         """
-        if not isinstance(data, dict) or not all(isinstance(k, str) for k in data):
-            raise ValueError("Expected a case object")
-        data = data.copy()
+        data = case_object(data)
         if "patches" in data:
             if not isinstance(data["patches"], list):
                 raise ValueError("Expected a list of patches")
             data["patches"] = [read_patch(p) for p in data["patches"]]
         if "economics" in data:
-            names = {f.name for f in fields(Economics)}
-            if not isinstance(data["economics"], dict) or set(data["economics"]) - names:
-                raise ValueError("Unknown economics input")
-            data["economics"] = Economics(**data["economics"])
+            data["economics"] = Economics.read(data["economics"])
         if set(data) - {f.name for f in fields(cls)}:
             raise ValueError("Unknown case field. Specify boundary conditions on patches.")
         case = cls(**data)
@@ -625,13 +586,7 @@ LIMITS = {
     "nz": (2, 512),
     "dt": (0.00001, 0.1),
     "duration": (0.01, 60),
-    "energy_price": (0, 10),
-    "electricity_price": (0, 10),
-    "heater_efficiency": (0.1, 1),
-    "fan_pressure": (0, 100000),
-    "fan_efficiency": (0.1, 1),
-    "other_cost": (0, 100000),
+    **COST_LIMITS,
     "ambient_temperature": (-40, 60),
-    "condenser_temperature": (0, 100),
-    "recovery_efficiency": (0, 1),
+    **RECOVERY_LIMITS,
 }

@@ -5,6 +5,7 @@ from math import sqrt
 import numpy as np
 from numpy.typing import NDArray
 
+from ..common.bed import bed_transfer as bed_transfer
 from ..gas import GRAVITY
 
 Array = NDArray[np.float64]
@@ -91,31 +92,6 @@ def expansion(reynolds: float, ar: float) -> float:
     """
     voidage = ((18 * reynolds + 0.36 * reynolds**2) / ar) ** 0.21
     return float(np.clip(voidage, PACKED_VOIDAGE, DILUTE_VOIDAGE))
-
-
-def bed_transfer(reynolds: float, voidage: float, number: float) -> float:
-    """Nusselt or Sherwood number of a particle in a bed, Gnielinski (1980).
-
-    reynolds uses the superficial velocity. number is Pr or Sc.
-
-    Parameters
-    ----------
-    reynolds : float
-        Reynolds number with the superficial velocity and the particle diameter.
-    voidage : float
-        Bed voidage.
-    number : float
-        Prandtl or Schmidt number.
-
-    Returns
-    -------
-    float
-        Nusselt number for Pr, Sherwood number for Sc.
-    """
-    re = np.maximum(reynolds / voidage, 1e-12)
-    laminar = 0.664 * np.sqrt(re) * number ** (1 / 3)
-    turbulent = 0.037 * re**0.8 * number / (1 + 2.443 * re**-0.1 * (number ** (2 / 3) - 1))
-    return (1 + 1.5 * (1 - voidage)) * (2 + np.hypot(laminar, turbulent))
 
 
 # Ranges of the Reynolds number with a and b. Table of Löffler (1988) for spheres.

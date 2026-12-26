@@ -1,5 +1,6 @@
 // Case format and validation, ported from src/spraydryer/case.py.
 // Default values and limits come from Python through configure().
+import {checkNumber,isObject} from "../common/case.mjs";
 
 let defaultCase, limits, templates;
 
@@ -7,13 +8,6 @@ export function configure(defaults) {
   defaultCase = defaults.omitted;
   limits = defaults.limits;
   templates = Object.fromEntries(defaultCase.patches.map(p=>[p.kind,p]));
-}
-
-const isObject = v=>v!==null && typeof v==="object" && !Array.isArray(v);
-
-function check(name,value,[lo,hi]) {
-  if (typeof value!=="number" || !(value>=lo && value<=hi))
-    throw Error(`${name} must be between ${lo} and ${hi}`);
 }
 
 function readPatch(data) {
@@ -84,13 +78,13 @@ function validate(c) {
   for (const point of c.profile) {
     if (!Array.isArray(point) || point.length!==2) throw Error("Each vertex must be [radius, z]");
     const [r,z] = point;
-    check("Radius (m)",r,[0.001,5]);
-    check("Depth (m)",z,[0,20]);
+    checkNumber("Radius (m)",r,0.001,5);
+    checkNumber("Depth (m)",z,0,20);
     if ((last===-1 && z!==0) || z-last<0.0001-1e-12)
       throw Error("Start at z = 0 and increase depth by at least 0.1 mm");
     last = z;
   }
-  for (const key of ["nr","nz","dt","duration","particle_schmidt"]) check(key,c[key],limits[key]);
+  for (const key of ["nr","nz","dt","duration","particle_schmidt"]) checkNumber(key,c[key],...limits[key]);
   if (!Number.isInteger(c.nr) || !Number.isInteger(c.nz)) throw Error("nr and nz must be integers");
   if (typeof c.fit_nozzle!=="boolean") throw Error("fit_nozzle must be true or false");
   if (!["laminar","k-epsilon"].includes(c.turbulence))
@@ -102,7 +96,7 @@ function validate(c) {
     throw Error(`Trajectory launch step must be an integer from 0 to ${stepCount(c)-1}`);
   validatePatches(c);
   for (const [key,value] of Object.entries(c.economics))
-    check(`economics ${key}`,value,limits[key]);
+    checkNumber(`economics ${key}`,value,...limits[key]);
   if (c.economics.condenser_temperature<c.economics.ambient_temperature)
     throw Error("The condenser outlet cannot be colder than ambient");
 }
@@ -116,7 +110,7 @@ function validatePatches(c) {
     names.add(p.name.trim());
     for (const [key,value] of Object.entries(p)) {
       if (value===null && (key==="swirl_angle" || key==="inner_angle")) continue;
-      if (Object.hasOwn(limits,key)) check(`${p.name} ${key}`,value,limits[key]);
+      if (Object.hasOwn(limits,key)) checkNumber(`${p.name} ${key}`,value,...limits[key]);
     }
   }
   for (const kind of ["axis","atomizer","outlet"])

@@ -27,7 +27,7 @@ from processlab.spraydryer.physics import (
     transfer,
     viscosity,
 )
-from processlab.spraydryer.transport import transport
+from processlab.spraydryer.transport import operator, transport
 
 
 @pytest.mark.parametrize("seed", [3, 4375])
@@ -239,8 +239,6 @@ def test_no_feed_or_saturated():
 
 def test_transport_matrix_matches_face_balance():
     """The solved transport satisfies an independent finite-volume balance."""
-    from processlab.spraydryer.transport import operator
-
     rng = torch.Generator().manual_seed(7)
 
     def rand(*shape: int):

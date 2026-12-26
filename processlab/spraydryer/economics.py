@@ -14,8 +14,10 @@ from collections.abc import Sequence
 
 import torch
 
+from ..common.economics import purchase_energy, recover_heat
+from ..common.thermodynamics import latent_heat as latent
 from .case import Economics
-from .physics import CA, CL, CS, CV, LATENT, density, saturation_humidity
+from .physics import CA, CL, CS, CV, density, saturation_humidity
 
 # Per-product figures need this share of the fed solids to be leaving as powder.
 PRODUCING = 0.1
@@ -23,22 +25,6 @@ PRODUCING = 0.1
 SENSITIVE = ("specific_cost", "specific_energy", "recoverable_heat")
 # Figures that are blank until there is a product.
 PER_PRODUCT = ("specific_cost", "specific_cost_dry", "specific_energy", "heat_per_water")
-
-
-def latent[T: (float, torch.Tensor)](temperature: T) -> T:
-    """Latent heat (J/kg) at a temperature (°C), consistent with the model's enthalpies.
-
-    Parameters
-    ----------
-    temperature : float or torch.Tensor
-        Temperature, °C.
-
-    Returns
-    -------
-    float or torch.Tensor
-        Latent heat, J/kg, of the same type as the input.
-    """
-    return LATENT + (CV - CL) * temperature
 
 
 def economics(
@@ -103,20 +89,17 @@ def economics(
     condensate = torch.minimum(
         (vapour - air * saturation_humidity(cold)).clamp_min(0), added.clamp_min(0)
     )
-    sensible = p.recovery_efficiency * (heat - capacity * cold).clamp_min(0)
-    condensing = p.recovery_efficiency * condensate * latent(cold)
-    recoverable = sensible + condensing
+    sensible, condensing, recoverable = recover_heat(
+        p.recovery_efficiency, (heat - capacity * cold).clamp_min(0), condensate, cold
+    )
     wall_loss = -wall
     unrecoverable = exhaust - recoverable + wall_loss + powder_heat
 
     # Fan power for the whole plant, at the volume of the inlet air at ambient.
     fed = air_in.sum() + vapour_in.sum()
     humidity = vapour_in.sum() / air_in.sum()
-    fan = fed / density(ambient, humidity) * p.fan_pressure / p.fan_efficiency
-
-    fuel = bought / p.heater_efficiency
-    energy_cost = (fuel * p.energy_price + fan * p.electricity_price) / 1000
-    cost = energy_cost + p.other_cost
+    air_power = fed / density(ambient, humidity) * p.fan_pressure
+    fuel, fan, energy_cost, cost = purchase_energy(p, bought, air_power)
     result = {
         "heat_input": heat_input,
         "fuel_power": fuel,

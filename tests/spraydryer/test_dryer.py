@@ -5,7 +5,8 @@ import torch
 
 from processlab.spraydryer.case import Case
 from processlab.spraydryer.mesh import build_mesh
-from processlab.spraydryer.model import Dryer
+from processlab.spraydryer.model import Dryer, OutletMoisture
+from processlab.spraydryer.physics import CA, CL, CS, CV, LATENT
 
 torch.set_num_threads(1)
 
@@ -69,8 +70,6 @@ def test_no_feed_and_final_partial_step():
 
 def test_integrated_open_chamber():
     """Reconstruct boundary budgets from reported rates, independently of the step check."""
-    from processlab.spraydryer.physics import CA, CL, CS, CV, LATENT
-
     case = Case(dt=0.02, duration=2)
     inlet, nozzle = case.inlets[0], case.atomizer
     inlet.humidity = 0.003
@@ -125,8 +124,6 @@ def test_dry_solid_transport():
 
 def test_outlet_distribution_weights_counts_and_keeps_dry_bin():
     """The outlet distribution is weighted by drop number and keeps dry drops."""
-    from processlab.spraydryer.model import OutletMoisture
-
     dist = OutletMoisture(0.5)
     assert dist.report()["cumulative_mean"] is None
     dist.add(

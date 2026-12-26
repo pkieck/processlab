@@ -11,7 +11,16 @@ from processlab.spraydryer import steady as steady_module
 from processlab.spraydryer.flow import Flow
 from processlab.spraydryer.mesh import FP, build_mesh
 from processlab.spraydryer.model import Dryer
-from processlab.spraydryer.physics import blown, density, dry, wet_bulb_rate
+from processlab.spraydryer.physics import (
+    CL,
+    CS,
+    blown,
+    bound,
+    density,
+    dry,
+    transfer,
+    wet_bulb_rate,
+)
 from processlab.spraydryer.steady import Steady, blowing, carried, drying, records, wet_bulb
 from processlab.spraydryer.transport import operator
 
@@ -24,6 +33,22 @@ def sprayed():
     case = flat(SPRAYED)
     mesh = build_mesh(case)
     return case, mesh, Steady(mesh, case).solve()
+
+
+def test_frame_uses_one_evaluation(sprayed, monkeypatch):
+    """The scalar report and the fields come from the same evaluation."""
+    _, _, steady = sprayed
+    evaluate = steady.evaluate
+    calls = []
+
+    def track(x, v=None):
+        calls.append(x)
+        return evaluate(x, v)
+
+    monkeypatch.setattr(steady, "evaluate", track)
+    frame = steady.frame()
+    assert len(calls) == 1
+    assert "temperature" in frame and "temperature" in frame["fields"]
 
 
 def test_upwind_balance_matches_transient_operator():
@@ -87,8 +112,6 @@ def test_drying_rate_is_the_small_step_limit_of_the_transient_drop(moisture):
     rate, warming = drying(
         d, slip, rho, gas_temp, humidity, drop_temp, moisture * one, critical, sorption
     )
-
-    from processlab.spraydryer.physics import CL, CS, bound, transfer
 
     dt = 1e-7
     heat, vapour = transfer(d, 1, slip, rho, gas_temp, drop_temp)

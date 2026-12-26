@@ -1,5 +1,6 @@
 """Axisymmetric k-epsilon closure and Eulerian particle dispersion."""
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import torch
@@ -8,19 +9,19 @@ from .case import Case
 from .transport import Stencil, operator, solve
 
 if TYPE_CHECKING:
-    from .flow import Flow
+    from .flow import Flow, Momentum
 
 C_MU, C1, C2 = 0.09, 1.44, 1.92
 KAPPA = 0.41
 FLOOR = 1e-12
 
 
-def strain_squared(flow: "Flow") -> torch.Tensor:
+def strain_squared(flow: "Momentum") -> torch.Tensor:
     """Twice S:S in cylindrical coordinates, including swirl and hoop strain.
 
     Parameters
     ----------
-    flow : Flow
+    flow : Momentum
         Flow with its cell velocities and inlet values.
 
     Returns
@@ -50,7 +51,56 @@ def strain_squared(flow: "Flow") -> torch.Tensor:
     return 2 * normal + (zr + rz).square() + (tr - flow.ut / g.r).square() + tz.square()
 
 
-class KEpsilon:
+@dataclass(eq=False)
+class TurbulenceFields:
+    """Cell turbulence and wall values used by momentum and particle transport."""
+
+    k: torch.Tensor
+    epsilon: torch.Tensor
+    nut: torch.Tensor
+    inlet_nut: torch.Tensor
+    y: torch.Tensor
+    u_tau: torch.Tensor
+    y_plus: torch.Tensor
+    log_layer: torch.Tensor
+
+    def wall_viscosity(self, nu: torch.Tensor) -> torch.Tensor:
+        """Effective kinematic viscosity at the wall from the wall function.
+
+        Parameters
+        ----------
+        nu : torch.Tensor
+            Molecular kinematic viscosity of the outer cells, m²/s.
+
+        Returns
+        -------
+        torch.Tensor
+            Viscosity for the wall faces, m²/s.
+        """
+        factor = KAPPA * self.y_plus / (9.8 * self.y_plus.clamp_min(1)).log()
+        return torch.where(self.log_layer, nu * factor, nu)
+
+    def drop_diffusivity(self, tau: torch.Tensor, schmidt: float) -> torch.Tensor:
+        """Turbulent diffusivity of the drops.
+
+        Parameters
+        ----------
+        tau : torch.Tensor
+            Response time of the drops, s.
+        schmidt : float
+            Schmidt number.
+
+        Returns
+        -------
+        torch.Tensor
+            Diffusivity of each cell, m²/s.
+        """
+        # A reduced response model. Inertial drops sample less of the eddy motion.
+        eddy_time = 0.15 * self.k / self.epsilon
+        return self.nut / (schmidt * (1 + tau / eddy_time))
+
+
+class KEpsilon(TurbulenceFields):
     """State of the k-epsilon closure and its wall function.
 
     Parameters
@@ -97,41 +147,6 @@ class KEpsilon:
             2 * nu * self.k[:, -1] / self.y.square(),
         ).clamp_min(FLOOR)
         self.nut = C_MU * self.k.square() / self.epsilon
-
-    def wall_viscosity(self, nu: torch.Tensor) -> torch.Tensor:
-        """Effective kinematic viscosity at the wall from the wall function.
-
-        Parameters
-        ----------
-        nu : torch.Tensor
-            Molecular kinematic viscosity of the outer cells, m²/s.
-
-        Returns
-        -------
-        torch.Tensor
-            Viscosity for the wall faces, m²/s.
-        """
-        factor = KAPPA * self.y_plus / (9.8 * self.y_plus.clamp_min(1)).log()
-        return torch.where(self.log_layer, nu * factor, nu)
-
-    def drop_diffusivity(self, tau: torch.Tensor, schmidt: float) -> torch.Tensor:
-        """Turbulent diffusivity of the drops.
-
-        Parameters
-        ----------
-        tau : torch.Tensor
-            Response time of the drops, s.
-        schmidt : float
-            Schmidt number.
-
-        Returns
-        -------
-        torch.Tensor
-            Diffusivity of each cell, m²/s.
-        """
-        # A reduced response model. Inertial drops sample less of the eddy motion.
-        eddy_time = 0.15 * self.k / self.epsilon
-        return self.nut / (schmidt * (1 + tau / eddy_time))
 
     def advance(self, flow: "Flow", dt: float | torch.Tensor) -> None:
         """Step k and epsilon implicitly and update the wall values.

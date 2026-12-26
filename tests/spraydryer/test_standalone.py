@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from build import page, solver
 from processlab.spraydryer import steady as steady_module
 from processlab.spraydryer.api import defaults
 from processlab.spraydryer.case import Case
@@ -329,15 +330,13 @@ def test_rejects_the_same_inputs():
 
 def test_build_is_self_contained(tmp_path):
     """The built page embeds the defaults and needs no server."""
-    from build import page, solver
-
     html = page("spraydryer")
     assert not re.search(r"<(script|link)[^>]*(src|href)=\"(?!data:)", html)
     assert "/api/" not in html
     embedded = re.search(r'<script id="embedded-defaults"[^>]*>(.*?)</script>', html, re.DOTALL)
     assert json.loads(embedded[1]) == json.loads(json.dumps(DEFAULTS))
     if shutil.which("node"):
-        # Concatenated modules share one scope. Duplicate names fail to parse.
+        # The offline worker must parse as a classic script.
         path = tmp_path / "solver.js"
         path.write_text(solver("spraydryer"))
         subprocess.run(["node", "--check", str(path)], check=True, timeout=20)

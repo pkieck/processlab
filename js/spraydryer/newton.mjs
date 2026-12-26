@@ -6,13 +6,14 @@
 // balances automatically. Here the Jacobian comes from finite differences of
 // the same balances, with cells far enough apart sharing one evaluation.
 import {atomizer,gasInlets,patchesOf,sprayInner} from "./case.mjs";
-import {sum} from "./mesh.mjs";
+import {dot,sum} from "../common/numerics.mjs";
 import {economics} from "./economics.mjs";
-import {Flow,GRAVITY,density,viscosity} from "./flow.mjs";
+import {CA,CL,CV,GRAVITY,LATENT,density,saturationHumidity,viscosity} from "../common/gas.mjs";
+import {Flow} from "./flow.mjs";
 import {divergence,outgoing} from "./transport.mjs";
 import {C1,C2,C_MU,FLOOR,KAPPA,strainSquared} from "./turbulence.mjs";
-import {BALANCES,CA,CL,COLDEST,CS,CV,LATENT,RHO_SOLID,RHO_WATER,OutletMoisture} from "./dryer.mjs";
-import {dragFactor,equilibriumMoisture,root,saturationHumidity,transfer} from "./dryer.mjs";
+import {BALANCES,COLDEST,CS,RHO_SOLID,RHO_WATER,OutletMoisture} from "./dryer.mjs";
+import {dragFactor,equilibriumMoisture,root,transfer} from "./dryer.mjs";
 
 export const INLET = ["air","air_temp","humidity","intensity","length_scale"];
 export const NOZZLE = ["feed","solids","feed_temp","diameter","speed","angle","critical_moisture",
@@ -203,11 +204,7 @@ export class BandLU {
  * within limit iterations.
  */
 function gmres(apply,precondition,b,tolerance,limit) {
-  const n = b.length, dot = (u,v)=>{
-    let total = 0;
-    for (let i=0;i<n;i++) total += u[i]*v[i];
-    return total;
-  };
+  const n = b.length;
   const size = Math.sqrt(dot(b,b));
   if (!size) return new Float64Array(n);
   const basis = [b.map(v=>v/size)], prepared = [], h = [], cos = [], sin = [], g = [size];
@@ -1165,6 +1162,8 @@ export class SteadyState {
       const solids = Float64Array.from({length:nr},(_,j)=>this.sprayZ[n+j]*this.x[(n-nr+j)*nv+first]);
       outlet.add([solids,solids.map((v,j)=>v*this.moisture[n-nr+j]),solids.map(v=>v/b.grain)]);
     }
+    const histogram = outlet.report();
+    if (histogram.cumulative_mean!=null) histogram.cumulative_mean = record.moisture;
     return {
       feed:0,powder_out:0,recovery:null,moisture:null,wall_energy:null,
       ...record,
@@ -1174,7 +1173,7 @@ export class SteadyState {
       continuity:continuity/sum(b.inlet),
       peak_courant:0,
       peak_spray_courant:0,
-      outlet_moisture:outlet.report(),
+      outlet_moisture:histogram,
       errors:Object.fromEntries(BALANCES.map((name,at)=>[name,Math.abs(balance[at])])),
       fields:this.fields(),tracks:[],path:[],trajectories:[]
     };

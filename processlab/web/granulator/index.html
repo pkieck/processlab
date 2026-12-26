@@ -10,6 +10,7 @@
   <script defer src="../common/d3.min.js"></script>
   <script defer src="../common/ui.js"></script>
   <script defer src="../common/api.js"></script>
+  <script defer src="../common/sensitivity.js"></script>
   <script defer src="backend.js"></script>
   <script defer src="app.js"></script>
 </head>
@@ -97,6 +98,28 @@
     <div>Degree of wetting<strong id="mWet"></strong></div>
   </div>
   <div id="warnings"></div>
+  <details id="sensitivityPanel" hidden>
+    <summary>Sensitivity</summary>
+    <p>Uses the completed run. Bed averages use snapshots. Product size pools all withdrawals in the window.</p>
+    <label class="row">Output <select id="objective"></select></label>
+    <label class="row">Window <select id="window">
+      <option value="0">Final state</option>
+      <option value="0.1">Last 10%</option>
+      <option value="0.25">Last 25%</option>
+      <option value="0.5">Last 50%</option>
+      <option value="1">Whole run</option>
+    </select></label>
+    <div class="row">
+      <button id="adjoint">Calculate sensitivities</button>
+      <select id="scaleMode" aria-label="Sensitivity units"><option value="relative">%/%</option><option value="absolute">unit/%</option></select>
+    </div>
+    <p id="objectiveValue" role="status"></p>
+    <div id="sensitivityChart" hidden>
+      <small id="sensitivityInfo"></small>
+      <svg id="tornado" aria-label="Effect of a one percent input increase"></svg>
+      <small>Local slopes use the accepted steps. Switching outlet limits or changing the time steps can change the slopes.</small>
+    </div>
+  </details>
   <div id="charts"></div>
   <details>
     <summary>Balances <span id="error"></span></summary>
